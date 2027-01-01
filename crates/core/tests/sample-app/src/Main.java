@@ -2,6 +2,7 @@ package dev.droiddock.sample;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.location.Location;
@@ -47,6 +48,7 @@ public class Main extends Activity implements LocationListener {
   @Override
   protected void onResume() {
     super.onResume();
+    if (checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != PackageManager.PERMISSION_GRANTED) return;
     LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
     manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500, 0, this);
   }
