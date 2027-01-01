@@ -78,7 +78,7 @@ Some phones also need their maker's USB driver on Windows. Wi-Fi needs none.
 
 ## First steps
 
-1. Open DroidDock. If Google's Android tools are not on your computer, it shows the size of the download and asks. If you already have them, it uses yours.
+1. Open DroidDock. If Google's Android tools are not on your computer, it shows the size of the download and asks. If you already have them, it uses yours. If yours are in an unusual folder, click **I have them already** and write the folder.
 2. Get a device:
    - **A phone by USB.** Turn on USB debugging on the phone, plug it in, and tap **Allow** on the phone.
    - **A phone by Wi-Fi.** Click **Pair a phone**, and scan the QR code from the phone's **Wireless debugging** page.
@@ -86,6 +86,8 @@ Some phones also need their maker's USB driver on Windows. Wi-Fi needs none.
 3. The device opens in its own tab.
 
 To find the developer options on a phone, open **Settings > About phone** and tap **Build number** seven times.
+
+On **Xiaomi, Redmi and POCO** phones, also switch on **USB debugging (Security settings)** in the developer options. Without it you see the screen, but clicks and typing do nothing.
 
 On the live screen, a right click is Back, and Ctrl+V pastes the computer's text into the device.
 

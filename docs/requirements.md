@@ -36,7 +36,7 @@ Every line of the two requirements documents and every screen of the design is h
 | Linux, Mac and Windows | Tested | All unit tests run on all three. The Linux files are opened on eight systems. On Mac and Windows the finished app is started and plays a pretend phone's screen (`e2e/window.mjs`), but nobody has looked at its window there yet |
 | Rust and Tauri, TypeScript, the system's own web view | Done | |
 | Missing Android tools are installed on first start, after the size and a yes | Tested | `screens.test.tsx`, real app with Google's real server |
-| Android tools that are there already are used | Tested | `sdk` unit tests |
+| Android tools that are there already are used | Tested | `sdk` unit tests, `screens.test.tsx` for a folder chosen by hand |
 | Creating offers model, Android version, RAM and storage, with sensible values | Tested | `screens.test.tsx`, real app |
 | A missing system image is downloaded after the size and a yes | Tested | `screens.test.tsx`, real app |
 | Starts fresh. Quick start is a switch for each emulator. A button clears the saved state | Tested | `emulator` and `avd` unit tests, `screens.test.tsx` |
@@ -91,6 +91,7 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 | One device's problem leaves the other tabs alone | Tested | `a_problem_with_one_device_leaves_the_others_alone` |
 | A set location is given back when the phone was unplugged, or DroidDock closes | Tested | `a_phone_unplugged_with_a_set_location…` |
 | If the page inside the window crashes, it comes back by itself | Tested on Linux | `e2e/window.mjs` |
+| An emulator that is only starting can be stopped, and closing DroidDock stops it too | Tested | `an_emulator_that_is_only_starting_can_be_stopped` |
 | Logs on display have a size limit | Tested | `never_keeps_more_than_its_limit`, `store.test.ts` |
 
 ## Security and privacy
