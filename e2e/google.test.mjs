@@ -91,6 +91,8 @@ test("a click on the live screen reaches the app, and its crash shows up", async
     `const r = document.querySelector("canvas").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]`,
   );
   const at = { x: Math.round(box[0] + box[2] / 2), y: Math.round(box[1] + box[3] * 0.75) };
+  await app.run(`window.seen = []; for (const type of ["pointerdown", "pointerup", "pointercancel"])
+    document.addEventListener(type, (e) => window.seen.push([type, e.target.tagName, e.clientX, e.clientY]), true)`);
   await app.mouse([
     { type: "pointerMove", duration: 0, ...at },
     { type: "pointerDown", button: 0 },
@@ -99,7 +101,10 @@ test("a click on the live screen reaches the app, and its crash shows up", async
   try {
     await app.until(`document.querySelector(".toast-crash")`, 10);
   } catch (error) {
-    console.log(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; uiautomator dump /dev/tty"));
+    console.log(JSON.stringify({ at, box, seen: await app.run("return window.seen") }));
+    console.log(
+      adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; dumpsys input | grep -A12 RecentQueue"),
+    );
     throw error;
   }
   await says("DroidDock sample stopped");

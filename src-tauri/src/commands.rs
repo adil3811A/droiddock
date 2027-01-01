@@ -134,7 +134,11 @@ fn close_screen(screens: State<Screens>, screen: u32) {
 // Not async, so that clicks and keys stay in the order they were made.
 #[tauri::command]
 fn control(screens: State<Screens>, screen: u32, message: Control) -> Result<()> {
-    screens.control(screen, &message)
+    let result = screens.control(screen, &message);
+    if std::env::var_os("DROIDDOCK_VERBOSE").is_some() {
+        eprintln!("screen {screen}: {message:?} {result:?}");
+    }
+    result
 }
 
 #[tauri::command]

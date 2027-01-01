@@ -254,6 +254,9 @@ async fn read_output(stream: TcpStream, said: Arc<Mutex<VecDeque<String>>>, refu
     let mut lines = BufReader::new(stream).lines();
     let mut refused = Some(refused);
     while let Ok(Some(line)) = lines.next_line().await {
+        if std::env::var_os("DROIDDOCK_VERBOSE").is_some() {
+            eprintln!("{line}");
+        }
         if line.contains("INJECT_EVENTS") {
             refused.take().map(|r| r.send(()));
         }

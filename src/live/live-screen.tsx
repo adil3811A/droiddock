@@ -15,6 +15,8 @@ interface Stream {
   id: Promise<number>;
   fps: number;
   size: number;
+  /** The size of its picture. The device ignores clicks that name another. */
+  picture: { width: number; height: number };
 }
 
 const USUAL = { width: 1080, height: 2400 };
@@ -92,6 +94,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
         id: Promise.resolve(0),
         fps: fps(),
         size: wanted.current.size,
+        picture: USUAL,
       };
       next = stream;
       const drop = () => {
@@ -100,11 +103,15 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
         close(stream);
       };
       stream.player = new Player(target, {
-        onSize: (w, h) => setPicture({ width: w, height: h }),
+        onSize: (width, height) => {
+          stream.picture = { width, height };
+          if (live.current === stream || !live.current) setPicture(stream.picture);
+        },
         onStart: () => {
           retire(live.current);
           live.current = stream;
           next = null;
+          setPicture(stream.picture);
           setShown(true);
           setProblem("");
         },
@@ -169,7 +176,11 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
   const pressed = useRef(false);
   const moving = useRef<PointerEvent | null>(null);
   const place = (event: MouseEvent) =>
-    pointIn((canvas.current as HTMLCanvasElement).getBoundingClientRect(), picture, event);
+    pointIn(
+      (canvas.current as HTMLCanvasElement).getBoundingClientRect(),
+      (holding.current ?? live.current)?.picture ?? picture,
+      event,
+    );
 
   const onPointerDown = (event: PointerEvent) => {
     keys.current?.focus({ preventScroll: true });
