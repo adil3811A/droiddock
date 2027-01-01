@@ -23,6 +23,7 @@ const STATUS: Record<Status, string> = {
   connecting: "Looking for it on the Wi-Fi",
   notConnected: "Not connected",
   needsPermission: "Unlock the phone and tap Allow",
+  blocked: "This computer does not allow it yet",
   tooOld: "Needs Android 11 or newer",
 };
 

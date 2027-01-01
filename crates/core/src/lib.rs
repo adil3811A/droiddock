@@ -23,6 +23,7 @@ pub mod sdk;
 pub mod stats;
 pub mod store;
 pub mod update;
+pub mod usb;
 pub mod view;
 
 pub use error::{Error, Result};

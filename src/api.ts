@@ -12,6 +12,7 @@ export type Status =
   | "connecting"
   | "notConnected"
   | "needsPermission"
+  | "blocked"
   | "tooOld";
 
 export interface WatchedApp {
@@ -204,6 +205,8 @@ export const api = {
   setTheme: (theme: Theme) => invoke<void>("set_theme", { theme }),
   setFrameRate: (rate: FrameRate) => invoke<void>("set_frame_rate", { rate }),
   copy: (text: string) => invoke<void>("copy", { text }),
+  usbCommand: () => invoke<string>("usb_command"),
+  allowUsb: () => invoke<void>("allow_usb"),
   paste: () => invoke<string>("paste"),
   terminalCommand: () => invoke<TerminalCommand>("terminal_command"),
   version: () => invoke<string>("version"),

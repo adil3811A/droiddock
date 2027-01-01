@@ -149,6 +149,25 @@ test("a phone can get another name and leave the list", async () => {
   await waitFor(() => expect(remove).toHaveBeenCalledWith("PHONE"));
 });
 
+test("a phone that Linux does not allow can be allowed after a yes", async () => {
+  state.value = { ...usual, devices: [{ ...phone, name: "New phone", status: "blocked", ready: false }] };
+  answer("usbCommand", "echo 'rule' | sudo tee file");
+  const allow = answer("allowUsb", null);
+  render(
+    <>
+      <StartScreen />
+      <Dialogs />
+    </>,
+  );
+  expect(screen.getByText("This computer does not allow it yet")).toBeTruthy();
+  fireEvent.click(button("Fix"));
+  expect(await screen.findByText("echo 'rule' | sudo tee file")).toBeTruthy();
+  expect(allow).not.toHaveBeenCalled();
+  fireEvent.click(button("Add the rule"));
+  await waitFor(() => expect(allow).toHaveBeenCalled());
+  await waitFor(() => expect(dialog.value).toBeNull());
+});
+
 // ---- downloads ----
 
 test("the Android tools are downloaded only after showing the size and a yes", async () => {

@@ -5,6 +5,7 @@ import { PairDialog } from "./pair";
 import { SettingsDialog } from "./settings";
 import { ToolsDialog } from "./tools";
 import { UpdateDialog } from "./update";
+import { UsbDialog } from "./usb";
 
 export function Dialogs() {
   const shown = dialog.value;
@@ -15,6 +16,8 @@ export function Dialogs() {
       return <CreateDialog />;
     case "tools":
       return <ToolsDialog />;
+    case "usb":
+      return <UsbDialog />;
     case "settings":
       return <SettingsDialog />;
     case "update":

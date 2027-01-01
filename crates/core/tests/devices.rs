@@ -556,3 +556,16 @@ async fn says_why_an_emulator_did_not_start() {
     assert!(problem.text.contains("physical phone"), "{}", problem.text);
     world.device(&id, |d| d.status == Status::Off).await;
 }
+
+#[tokio::test]
+async fn says_so_when_linux_does_not_allow_the_phone_by_usb() {
+    let world = World::new().await;
+    let state = "no permissions (missing udev rules? user is in the plugdev group); see [http://developer.android.com/tools/device.html]";
+    world.adb.plug_in(FakeDevice { state: state.into(), ..FakeDevice::phone(SERIAL, PHONE) });
+    let phone = world.device(SERIAL, |_| true).await;
+    assert_eq!((phone.status, phone.ready), (Status::Blocked, false));
+    // Once it is allowed, adb starts again and the phone is a usual one.
+    world.adb.update(SERIAL, |d| d.state = "device".into());
+    assert_eq!(world.device(PHONE, |d| d.ready).await.status, Status::Usb);
+    assert!(!world.hub.state().devices.iter().any(|d| d.status == Status::Blocked));
+}

@@ -75,6 +75,8 @@ pub enum Status {
     NotConnected,
     /// The phone asks whether to trust this computer.
     NeedsPermission,
+    /// This computer's system does not allow it by USB.
+    Blocked,
     /// Older than Android 11.
     TooOld,
 }
@@ -965,6 +967,14 @@ impl Hub {
     }
 
     /// The Connect button: looks for the phone on the Wi-Fi right now.
+    /// Lets this person use phones by USB, on Linux. Only after their yes.
+    pub async fn allow_usb(&self) -> Result<()> {
+        crate::usb::allow().await?;
+        // adb looks at what it may use only when it starts.
+        self.adb().stop_server().await;
+        Ok(())
+    }
+
     pub async fn connect_phone(&self, id: &str) -> Result<()> {
         let phone = self.lock().store.phone(id)?.clone();
         let Some(wireless_name) = phone.wireless_name else {
@@ -1451,6 +1461,9 @@ impl Hub {
                 name: "New phone".into(),
                 ..inner.device(listed.serial.clone(), Status::NeedsPermission)
             });
+        }
+        for listed in inner.listed.iter().filter(|d| d.is_blocked()) {
+            devices.push(Device { name: "New phone".into(), ..inner.device(listed.serial.clone(), Status::Blocked) });
         }
         // What can be used now comes first. The rest keeps its order.
         devices.sort_by_key(|d| !d.ready);

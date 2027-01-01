@@ -261,6 +261,16 @@ fn add_terminal_command() -> Result<shortcut::Shortcut> {
     shortcut::add()
 }
 
+#[tauri::command]
+fn usb_command() -> String {
+    droiddock_core::usb::command()
+}
+
+#[tauri::command]
+async fn allow_usb(hub: State<'_, Hub>) -> Result<()> {
+    hub.allow_usb().await
+}
+
 pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         ready,
@@ -297,6 +307,8 @@ pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 
         paste,
         terminal_command,
         add_terminal_command,
+        usb_command,
+        allow_usb,
         version,
         new_version,
         update,

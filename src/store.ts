@@ -22,6 +22,7 @@ export type Dialog =
   | { name: "create" }
   | { name: "delete" | "wipe" | "remove" | "rename"; device: string }
   | { name: "tools" }
+  | { name: "usb" }
   | { name: "settings" }
   | { name: "update" };
 

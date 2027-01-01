@@ -35,6 +35,11 @@ impl AdbDevice {
         self.state == "device"
     }
 
+    /// Linux keeps the phone from being used, often until a rule allows it.
+    pub fn is_blocked(&self) -> bool {
+        self.state.starts_with("no permissions")
+    }
+
     pub fn is_emulator(&self) -> bool {
         self.serial.starts_with("emulator-")
     }
@@ -125,6 +130,12 @@ impl Adb {
     pub async fn query(&self, service: &str) -> Result<String> {
         let mut stream = self.request(service).await?;
         timeout(SHELL_TIMEOUT, read_block(&mut stream)).await.context("adb took too long to answer")?
+    }
+
+    /// Ends the adb server. The next question starts a new one.
+    pub async fn stop_server(&self) {
+        // It may end before it answers.
+        self.query("host:kill").await.ok();
     }
 
     pub async fn devices(&self) -> Result<Vec<AdbDevice>> {

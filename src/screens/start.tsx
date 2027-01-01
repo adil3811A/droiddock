@@ -96,7 +96,7 @@ function Row({ device }: { device: Device }) {
       </div>
       <div class="device-acts">
         <MainButton device={device} />
-        {device.status !== "needsPermission" && <More device={device} />}
+        {device.status !== "needsPermission" && device.status !== "blocked" && <More device={device} />}
       </div>
     </li>
   );
@@ -104,6 +104,7 @@ function Row({ device }: { device: Device }) {
 
 function MainButton({ device }: { device: Device }) {
   if (device.ready) return <Button onClick={() => showTab(device.id)}>Open</Button>;
+  if (device.status === "blocked") return <Button onClick={() => open({ name: "usb" })}>Fix</Button>;
   if (device.kind === "emulator") {
     const busy = device.status !== "off";
     return (
