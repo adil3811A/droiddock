@@ -1,0 +1,1 @@
+{"main":{"identifier":"main","description":"What DroidDock's own window may use. It loads no outside pages.","local":true,"windows":["main"],"permissions":["core:default"]}}
