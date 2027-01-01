@@ -468,12 +468,26 @@ async fn sets_the_location_of_a_phone_and_gives_it_back() {
 }
 
 #[tokio::test]
-async fn android_11_phones_cannot_have_a_set_location() {
+async fn sets_the_location_of_an_android_11_phone_too() {
     let world = World::new().await;
     world.adb.plug_in(FakeDevice { api: 30, android: "11".into(), ..FakeDevice::phone(SERIAL, PHONE) });
     world.device(PHONE, |d| d.ready).await;
-    let error = world.hub.set_location(PHONE, "1, 1", "").await.unwrap_err().to_string();
-    assert!(error.contains("Android 12"), "{error}");
+    let asked = |text: &str| world.adb.commands().iter().filter(|c| c.contains(text)).count();
+    world.hub.set_location(PHONE, "19.0760, 72.8777", "Mumbai").await.unwrap();
+    world.device(PHONE, |d| d.location.is_some()).await;
+    assert_eq!(asked("dev.droiddock.SetLocation 19.076000 72.877700"), 1);
+    assert_eq!(asked("rm -f /data/local/tmp/droiddock-location.jar"), 1, "nothing is left behind");
+    assert_eq!(asked("the location program ended"), 0);
+
+    // Another place: the first program ends before the next one starts.
+    world.hub.set_location(PHONE, "18.5204, 73.8567", "Pune").await.unwrap();
+    assert_eq!(asked("the location program ended"), 1);
+    assert_eq!(asked("dev.droiddock.SetLocation 18.520400 73.856700"), 1);
+
+    world.hub.use_real_location(PHONE).await.unwrap();
+    sleep(Duration::from_millis(400)).await;
+    assert_eq!(asked("the location program ended"), 2);
+    world.device(PHONE, |d| d.location.is_none()).await;
 }
 
 // ---- emulators ----

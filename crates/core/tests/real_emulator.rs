@@ -259,11 +259,18 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
     world.says("Location: 19.0760, 72.8777").await;
     hub.use_real_location(&id).await.unwrap();
     // The way a phone gets its location is tried on the emulator too.
-    use droiddock_core::location::{clear, prepare, send, Position, OLDEST_API};
-    if api >= OLDEST_API {
+    use droiddock_core::location::{clear, hold, prepare, send, Position, COMMAND_API};
+    let pune = Position { latitude: 18.5204, longitude: 73.8567 };
+    if api < COMMAND_API {
+        let held = hold(&hub.adb(), &serial, pune).await.unwrap();
+        world.says("Location: 18.5204, 73.8567").await;
+        drop(held);
+        sleep(Duration::from_secs(3)).await;
+        println!("{}", world.shell("ps -A | grep -c app_process; dumpsys location | grep -i mock").await);
+    } else {
         prepare(&hub.adb(), &serial).await.unwrap();
         for _ in 0..3 {
-            send(&hub.adb(), &serial, Position { latitude: 18.5204, longitude: 73.8567 }).await.unwrap();
+            send(&hub.adb(), &serial, pune).await.unwrap();
             sleep(Duration::from_millis(700)).await;
         }
         world.says("Location: 18.5204, 73.8567").await;

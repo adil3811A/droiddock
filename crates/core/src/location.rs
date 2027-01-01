@@ -1,10 +1,22 @@
 //! Sets the location that apps on the device see.
 
+use std::time::Duration;
+
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+use tokio::net::TcpStream;
+use tokio::time::timeout;
+
 use crate::adb::Adb;
 use crate::error::{Context, Error, Result};
 
-/// The first Android version that can do this without a helper app.
-pub const OLDEST_API: u32 = 31;
+/// The first Android version with a command for this. Android 11 gets a small
+/// program for as long as the location is set. Its source is in `android/`.
+pub const COMMAND_API: u32 = 31;
+const PROGRAM: &[u8] = include_bytes!("../android/set-location.jar");
+/// Until the program has noticed that nobody listens any more.
+pub const PROGRAM_ENDS: Duration = Duration::from_millis(1500);
+
+const NOT_ALLOWED: &str = "The phone does not allow a set location. In its Developer options, switch on \"USB debugging (Security settings)\" if it is there, and try again";
 
 const PROVIDERS: [&str; 3] = ["gps", "network", "fused"];
 
@@ -46,9 +58,7 @@ pub async fn prepare(adb: &Adb, serial: &str) -> Result<()> {
     let answer = adb.shell(serial, &command).await?.text();
     // The network and fused sources are a bonus. Without GPS nothing works.
     if answer.contains("SecurityException") || answer.contains("Unknown command") {
-        return Err(Error::new(
-            "The phone does not allow a set location. In its Developer options, switch on \"USB debugging (Security settings)\" if it is there, and try again",
-        ));
+        return Err(Error::new(NOT_ALLOWED));
     }
     Ok(())
 }
@@ -76,6 +86,47 @@ pub async fn clear(adb: &Adb, serial: &str) -> Result<()> {
     }
     command += "appops set com.android.shell android:mock_location default; true";
     adb.shell_text(serial, &command).await.map(|_| ())
+}
+
+/// Sets the location on Android 11. It lasts as long as the answer is kept.
+pub async fn hold(adb: &Adb, serial: &str, at: Position) -> Result<Held> {
+    const PATH: &str = "/data/local/tmp/droiddock-location.jar";
+    adb.push(serial, PROGRAM, PATH, 0o644).await?;
+    let Position { latitude, longitude } = at;
+    let command = format!(
+        "appops set com.android.shell android:mock_location allow; CLASSPATH={PATH} app_process / dev.droiddock.SetLocation {latitude:.6} {longitude:.6} 2>&1"
+    );
+    let mut output = BufReader::new(adb.exec(serial, &command).await?);
+    let mut said = String::new();
+    let start = async {
+        let mut line = String::new();
+        while output.read_line(&mut line).await.unwrap_or(0) > 0 {
+            if line.trim() == "ok" {
+                return true;
+            }
+            said += &line;
+            line.clear();
+        }
+        false
+    };
+    let works = timeout(Duration::from_secs(15), start).await.unwrap_or(false);
+    adb.shell(serial, &format!("rm -f {PATH}")).await.ok();
+    match works {
+        true => Ok(Held(output)),
+        false if said.contains("SecurityException") => Err(Error::new(NOT_ALLOWED)),
+        false => Err(Error::new(format!("The phone did not take the location. Try Set location again\n{said}"))),
+    }
+}
+
+/// The set location of an Android 11 phone.
+pub struct Held(BufReader<TcpStream>);
+
+impl Held {
+    /// Returns when the phone stopped doing it, for example when unplugged.
+    pub async fn ended(mut self) {
+        let mut text = [0; 256];
+        while self.0.read(&mut text).await.is_ok_and(|n| n > 0) {}
+    }
 }
 
 #[cfg(test)]

@@ -306,6 +306,13 @@ impl FakeAdb {
         }
         if let Some(command) = request.strip_prefix("exec:") {
             self.lock().commands.push((serial.into(), command.into()));
+            if command.contains("dev.droiddock.SetLocation") {
+                while stream.write_all(b"ok\n").await.is_ok() {
+                    sleep(Duration::from_millis(100)).await;
+                }
+                self.change(|s| s.commands.push((serial.into(), "the location program ended".into())));
+                return Ok(());
+            }
             if command.starts_with("logcat") {
                 return self.write_log(stream, serial, command).await;
             }

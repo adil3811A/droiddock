@@ -1141,19 +1141,24 @@ impl Hub {
         let position = Position::parse(text)?;
         let serial = self.ready_serial(id)?;
         let adb = self.adb();
+        let mut held = None;
         if id.starts_with(AVD) {
             Console::open(self.console_port(id)?).await?.set_location(position.latitude, position.longitude).await?;
         } else {
             let api = self.lock().links.get(&serial).map_or(0, |l| l.info.api);
-            if api < location::OLDEST_API {
-                return Err(Error::new(
-                    "Setting the location needs Android 12 or newer on a phone. An emulator can do it on any version",
-                ));
+            if api < location::COMMAND_API {
+                let old = self.lock().watched.get_mut(id).and_then(|w| w.location.take());
+                if let Some((_, old)) = old {
+                    old.abort();
+                    sleep(location::PROGRAM_ENDS).await;
+                }
+                held = Some(location::hold(&adb, &serial, position).await?);
+            } else {
+                location::prepare(&adb, &serial).await?;
+                location::send(&adb, &serial, position).await?;
             }
-            location::prepare(&adb, &serial).await?;
-            location::send(&adb, &serial, position).await?;
         }
-        let repeat = tokio::spawn(repeat_location(self.clone(), id.to_string(), serial, position)).abort_handle();
+        let repeat = tokio::spawn(repeat_location(self.clone(), id.to_string(), serial, position, held)).abort_handle();
         {
             let mut inner = self.lock();
             let watched = inner.watched.entry(id.into()).or_default();
@@ -1508,8 +1513,19 @@ impl Drop for StopOnDrop {
     }
 }
 
-async fn repeat_location(hub: Hub, id: String, serial: String, position: Position) {
+async fn repeat_location(hub: Hub, id: String, serial: String, position: Position, held: Option<location::Held>) {
     let adb = hub.adb();
+    if let Some(mut held) = held {
+        loop {
+            held.ended().await;
+            held = loop {
+                sleep(Duration::from_secs(2)).await;
+                if let Ok(again) = location::hold(&adb, &serial, position).await {
+                    break again;
+                }
+            };
+        }
+    }
     loop {
         sleep(Duration::from_secs(2)).await;
         if id.starts_with(AVD) {
