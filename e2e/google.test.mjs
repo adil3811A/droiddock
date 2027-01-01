@@ -52,6 +52,20 @@ const adb = (...words) =>
     env: { ...process.env, HOME: app.home, ANDROID_ADB_SERVER_PORT: "5603" },
   }).toString();
 
+/** Waits until a new Android is done with its first start. On a small computer
+ * it is so busy then that its own home screen stops responding, and a click
+ * ends up in the message about that. */
+async function settled() {
+  adb("shell", "settings put global hide_error_dialogs 1");
+  let calm = 0;
+  for (const end = Date.now() + 240_000; calm < 3 && Date.now() < end; ) {
+    const lines = adb("shell", "top -b -n 2 -d 3 -m 1").match(/\d+%cpu.*\d+%idle/g);
+    const [, all, idle] = lines.at(-1).match(/(\d+)%cpu.* (\d+)%idle/);
+    calm = idle / all > 0.25 ? calm + 1 : 0;
+    console.log(`idle: ${idle} of ${all}`);
+  }
+}
+
 test("offers the missing Android tools, with the size, and gets them after a yes", async () => {
   await says("Set up the Android tools");
   await says("MB download from Google", 60);
@@ -78,6 +92,7 @@ test("starts it and shows its live screen", async () => {
   await app.click("Start");
   await app.until(`document.querySelector("canvas")`, 600);
   await app.until(`!document.querySelector(".phone-note")`, 90);
+  await settled();
   adb("install", "-r", process.env.SAMPLE_APP);
   adb("shell", "input keyevent 82; am start -W -n dev.droiddock.sample/.Main");
   await says("DroidDock sample", 60);
@@ -97,7 +112,10 @@ test("a click on the live screen reaches the app, and its crash shows up", async
     { type: "pointerUp", button: 0 },
   ]);
   try {
-    await app.until(`document.querySelector(".toast-crash")`, 10);
+    await app.until(
+      `[...document.querySelectorAll(".toast-crash")].some((t) => t.innerText.includes("DroidDock sample stopped"))`,
+      10,
+    );
   } catch (error) {
     console.log(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; uiautomator dump /dev/tty"));
     throw error;
