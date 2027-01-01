@@ -13,6 +13,8 @@ const streams = join(mkdtempSync(join(tmpdir(), "droiddock-")), "streams");
 const port = "5788";
 const ending = process.platform === "win32" ? ".exe" : "";
 const env = { ...process.env, ANDROID_ADB_SERVER_PORT: port, FAKE_STREAMS_FILE: streams };
+/** For a moment two are open, when the number of pictures a second changes. */
+const isOpen = () => ["1", "2"].includes(count());
 const count = () => (existsSync(streams) ? readFileSync(streams, "utf8") : "");
 
 const phone = spawn(
@@ -30,11 +32,11 @@ app.on("exit", () => {
 let plays = false;
 for (let i = 0; i < 90 && !plays && !ended; i += 1) {
   await sleep(1000);
-  plays = count() === "1";
+  plays = isOpen();
 }
 for (let i = 0; i < 10 && plays; i += 1) {
   await sleep(1000);
-  plays = count() === "1" && !ended;
+  plays = isOpen() && !ended;
 }
 // On Linux the page can be stopped from outside. It has to come back, and
 // then it says that it shows no screen any more.
