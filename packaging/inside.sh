@@ -62,12 +62,13 @@ look() {
 look /out/screen.png "$image"
 if test -n "${WHY:-}"; then
   cat /tmp/errors | grep -v dbus-daemon | tail -5
-  ls /usr/lib/*/dri /usr/lib64/dri /usr/lib/*/libEGL_mesa* /usr/lib64/libEGL_mesa* 2> /dev/null | head -8
+  ls /usr/lib/*/dri /usr/lib64/dri /usr/lib/*/libEGL_mesa* /usr/lib64/libEGL_mesa* 2> /dev/null | head -8 || true
   try() { name=$1; shift; (export "$@"; look "/out/$name.png" "$image"); echo "$name: $*; $(grep -c 'page stopped' /tmp/errors) crashes"; }
   try v1 WEBKIT_DISABLE_DMABUF_RENDERER=0
   try v2 WEBKIT_GST_DISABLE_GL_SINK=1
   try v3 WEBKIT_DISABLE_DMABUF_RENDERER=0 WEBKIT_DISABLE_COMPOSITING_MODE=1
   try v4 WEBKIT_DISABLE_COMPOSITING_MODE=1
+  try v5 WEBKIT_DISABLE_DMABUF_RENDERER=0 LIBGL_ALWAYS_SOFTWARE=1
   exit 0
 fi
 

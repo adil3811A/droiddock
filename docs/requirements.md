@@ -15,7 +15,7 @@ Every line of the two requirements documents and every screen of the design is h
 | 1 | Create, start, stop, wipe and delete emulators, without Android Studio | Tested | `avd` and `emulator` unit tests. Real emulator: created, started, stopped and deleted. Real app: a first evening from nothing (`e2e/google.test.mjs`) |
 | 2 | Connect phones by USB or wireless, and pair with a QR code | Needs a real phone | `devices.rs`: `a_phone_on_the_cable…`, `pairs_by_qr_code_and_reconnects_by_itself` |
 | 3 | Show the screen, and control it with mouse and keyboard | Tested, needs a real phone | Real emulator: a click and typed text reach a sample app. Real app: the picture has the right colour, and a click gets through |
-| 4 | Rotate, screenshot, record, set the location | Tested, needs a real phone | Real emulator: the sample app reports each turn and both locations. The recording is played back with ffprobe |
+| 4 | Rotate, screenshot, record, set the location | Tested, needs a real phone | Real emulator: the sample app reports each turn and the location, set the phone's way on Android 11 and 16 too. The recording is checked with ffprobe |
 | 5 | Memory and CPU of the running app | Tested | `stats` unit tests, real emulator |
 | 6 | The app's logs, with search and an errors filter | Tested | `logs` unit tests, `screens.test.tsx`, real emulator |
 | 7 | Show a crash when it happens, and copy the error with one tap | Tested | `crash` unit tests for Java, Kotlin, native, Flutter and React Native errors. Real emulator: a crash made by a click |
@@ -89,6 +89,8 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 | If a phone disconnects, the app says so and reconnects | Needs a real phone | `a_phone_on_the_cable…`, `a_recording_is_kept_when_the_phone_leaves` |
 | A stopped download continues where it stopped | Tested | `continues_after_an_interruption` |
 | One device's problem leaves the other tabs alone | Tested | `a_problem_with_one_device_leaves_the_others_alone` |
+| A set location is given back when the phone was unplugged, or DroidDock closes | Tested | `a_phone_unplugged_with_a_set_location…` |
+| If the page inside the window crashes, it comes back by itself | Tested on Linux | `e2e/window.mjs` |
 | Logs on display have a size limit | Tested | `never_keeps_more_than_its_limit`, `store.test.ts` |
 
 ## Security and privacy
@@ -126,5 +128,5 @@ Each screen was pictured in the real app and compared with the design by eye.
 | Set location | Matches | Matches |
 | A crash, and its notification | Matches | Matches |
 | List of notifications | Matches | Matches |
-| Create an emulator | See the pictures of the real run | Not pictured |
+| Create an emulator | Used in the real run, not compared by eye | Not compared by eye |
 | First start and settings, which the design does not show | Made in the same style | Made in the same style |
