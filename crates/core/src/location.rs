@@ -16,6 +16,8 @@ const PROGRAM: &[u8] = include_bytes!("../android/set-location.jar");
 /// Until the program has noticed that nobody listens any more.
 pub const PROGRAM_ENDS: Duration = Duration::from_millis(1500);
 
+const PATH: &str = "/data/local/tmp/droiddock-location.jar";
+
 const NOT_ALLOWED: &str = "The phone does not allow a set location. In its Developer options, switch on \"USB debugging (Security settings)\" if it is there, and try again";
 
 const PROVIDERS: [&str; 3] = ["gps", "network", "fused"];
@@ -79,8 +81,13 @@ pub async fn send(adb: &Adb, serial: &str, at: Position) -> Result<()> {
 }
 
 /// Gives the phone its real location back.
-pub async fn clear(adb: &Adb, serial: &str) -> Result<()> {
+pub async fn clear(adb: &Adb, serial: &str, api: u32) -> Result<()> {
     let mut command = String::new();
+    if api < COMMAND_API {
+        adb.push(serial, PROGRAM, PATH, 0o644).await?;
+        command =
+            format!("CLASSPATH={PATH} app_process / dev.droiddock.SetLocation clear >/dev/null 2>&1; rm -f {PATH}; ");
+    }
     for name in PROVIDERS {
         command += &format!("cmd location providers remove-test-provider {name} 2>/dev/null; ");
     }
@@ -90,7 +97,6 @@ pub async fn clear(adb: &Adb, serial: &str) -> Result<()> {
 
 /// Sets the location on Android 11. It lasts as long as the answer is kept.
 pub async fn hold(adb: &Adb, serial: &str, at: Position) -> Result<Held> {
-    const PATH: &str = "/data/local/tmp/droiddock-location.jar";
     adb.push(serial, PROGRAM, PATH, 0o644).await?;
     let Position { latitude, longitude } = at;
     let command = format!(

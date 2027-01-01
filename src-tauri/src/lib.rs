@@ -47,6 +47,8 @@ pub fn run() {
                     }
                 }
             });
+            #[cfg(target_os = "linux")]
+            open_page_again_after_a_crash(app);
             commands::use_theme(app.handle(), hub.state().settings.theme);
             Ok(())
         })
@@ -84,4 +86,21 @@ fn has_nvidia() -> bool {
 fn has_graphics_card() -> bool {
     let Ok(files) = std::fs::read_dir("/dev/dri") else { return false };
     files.flatten().any(|f| f.file_name().to_string_lossy().starts_with("renderD"))
+}
+
+/// The page runs in a process of its own. If that one crashes, the window
+/// would stay frozen. The devices and their logs are not touched by this.
+#[cfg(target_os = "linux")]
+fn open_page_again_after_a_crash(app: &tauri::App) {
+    use webkit2gtk::WebViewExt;
+    if let Some(window) = app.get_webview_window("main") {
+        window
+            .with_webview(|view| {
+                view.inner().connect_web_process_terminated(|view, why| {
+                    eprintln!("The page stopped ({why:?}) and is opened again");
+                    view.reload();
+                });
+            })
+            .ok();
+    }
 }

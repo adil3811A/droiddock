@@ -2,7 +2,7 @@
 // that its screen plays. If the web view could not show the page or play the
 // video, DroidDock would not open the phone's screen, or would close it again.
 // Usage: node e2e/window.mjs <program>
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -36,7 +36,18 @@ for (let i = 0; i < 10 && plays; i += 1) {
   await sleep(1000);
   plays = count() === "1" && !ended;
 }
+// On Linux the page can be stopped from outside. It has to come back, and
+// then it says that it shows no screen any more.
+let comesBack = true;
+if (plays && process.platform === "linux") {
+  const pages = () => execFileSync("pgrep", ["WebKitWebProces"]).toString().trim();
+  const before = pages();
+  execFileSync("kill", ["-9", ...before.split("\n")]);
+  await sleep(6000);
+  comesBack = count() === "0" && pages() !== before && !ended;
+  console.log(comesBack ? "The page came back after a crash" : "The page did not come back after a crash");
+}
 app.kill();
 phone.kill();
 console.log(plays ? "The phone's screen played for 10 seconds" : `It did not play. Open screens: "${count()}"`);
-process.exit(plays ? 0 : 1);
+process.exit(plays && comesBack ? 0 : 1);

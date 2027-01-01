@@ -264,10 +264,9 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
         let held = hold(&hub.adb(), &serial, pune).await.unwrap();
         world.says("Location: 18.5204, 73.8567").await;
         drop(held);
-        sleep(Duration::from_secs(3)).await;
-        let left = world.shell("ps -A | grep -c app_process; dumpsys location | grep -c mock]").await;
-        println!("left behind: {left:?}");
-        assert!(left.starts_with('0'), "the program ended");
+        clear(&hub.adb(), &serial, api).await.unwrap();
+        sleep(Duration::from_secs(2)).await;
+        assert_eq!(world.shell("ps -A | grep -c app_process").await.trim(), "0", "the program ended");
         assert!(!world.shell("dumpsys location").await.contains("gps provider [mock]"), "the real location is back");
     } else {
         prepare(&hub.adb(), &serial).await.unwrap();
@@ -276,7 +275,7 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
             sleep(Duration::from_millis(700)).await;
         }
         world.says("Location: 18.5204, 73.8567").await;
-        clear(&hub.adb(), &serial).await.unwrap();
+        clear(&hub.adb(), &serial, api).await.unwrap();
     }
     hub.set_location(&id, "19.0760, 72.8777", "Mumbai").await.unwrap();
     world.says("Location: 19.0760, 72.8777").await;

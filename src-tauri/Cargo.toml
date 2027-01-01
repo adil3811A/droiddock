@@ -27,6 +27,10 @@ arboard = { version = "3", default-features = false, features = ["wayland-data-c
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 
+# Tauri's own web view on Linux, to notice when its page crashes.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.1"
+
 [dev-dependencies]
 droiddock-fake-device = { path = "../crates/fake-device" }
 tempfile = "3"

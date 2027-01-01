@@ -468,6 +468,26 @@ async fn sets_the_location_of_a_phone_and_gives_it_back() {
 }
 
 #[tokio::test]
+async fn a_phone_unplugged_with_a_set_location_gets_the_real_one_back() {
+    let world = World::with_phone().await;
+    world.hub.set_location(PHONE, "19.0760, 72.8777", "Mumbai").await.unwrap();
+    world.device(PHONE, |d| d.location.is_some()).await;
+    world.adb.unplug(SERIAL);
+    world.device(PHONE, |d| !d.ready && d.location.is_none()).await;
+    let given_back = || world.adb.commands().iter().filter(|c| c.contains("remove-test-provider gps")).count();
+    assert_eq!(given_back(), 0);
+    world.adb.plug_in(FakeDevice::phone(SERIAL, PHONE));
+    world.device(PHONE, |d| d.ready).await;
+    sleep(Duration::from_millis(500)).await;
+    assert_eq!(given_back(), 1);
+
+    // Closing DroidDock gives it back too.
+    world.hub.set_location(PHONE, "19.0760, 72.8777", "Mumbai").await.unwrap();
+    world.hub.close().await;
+    assert_eq!(given_back(), 2);
+}
+
+#[tokio::test]
 async fn sets_the_location_of_an_android_11_phone_too() {
     let world = World::new().await;
     world.adb.plug_in(FakeDevice { api: 30, android: "11".into(), ..FakeDevice::phone(SERIAL, PHONE) });
@@ -487,6 +507,7 @@ async fn sets_the_location_of_an_android_11_phone_too() {
     world.hub.use_real_location(PHONE).await.unwrap();
     sleep(Duration::from_millis(400)).await;
     assert_eq!(asked("the location program ended"), 2);
+    assert_eq!(asked("dev.droiddock.SetLocation clear"), 1);
     world.device(PHONE, |d| d.location.is_none()).await;
 }
 

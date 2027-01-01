@@ -19,7 +19,10 @@ type Hubs<'a> = State<'a, Hub>;
 
 /// The window is ready: it gets everything there is to show, and appears.
 #[tauri::command]
-fn ready(hub: Hubs, window: WebviewWindow) -> HubState {
+fn ready(hub: Hubs, screens: State<Screens>, window: WebviewWindow) -> HubState {
+    // After a crash of the page, nobody watches the earlier screens any more.
+    screens.close_all();
+    hub.show(None);
     window.show().ok();
     hub.state()
 }

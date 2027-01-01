@@ -16,13 +16,17 @@ import java.util.List;
  * Sets the location on Android 11, which has no command for it. DroidDock
  * runs this on the phone through adb, and nothing is installed. It says "ok"
  * and then repeats the location each second until DroidDock stops listening.
- * Then it gives the real location back.
+ * With "clear" it gives the real location back.
  */
 public final class SetLocation {
   private static final String[] PROVIDERS = {"gps", "network", "fused"};
 
   public static void main(String[] arguments) {
     try {
+      if (arguments[0].equals("clear")) {
+        clear(manager());
+        System.exit(0);
+      }
       run(Double.parseDouble(arguments[0]), Double.parseDouble(arguments[1]));
     } catch (Throwable error) {
       Throwable cause = error instanceof InvocationTargetException ? error.getCause() : error;
@@ -60,7 +64,17 @@ public final class SetLocation {
         Thread.sleep(1000);
       } while (!System.out.checkError());
     } finally {
-      for (String name : mine) manager.removeTestProvider(name);
+      clear(manager);
+    }
+  }
+
+  private static void clear(LocationManager manager) {
+    for (String name : PROVIDERS) {
+      try {
+        manager.removeTestProvider(name);
+      } catch (RuntimeException error) {
+        // It was not set.
+      }
     }
   }
 

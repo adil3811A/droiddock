@@ -56,6 +56,9 @@ pub struct KnownPhone {
     pub android: String,
     /// Its name on the Wi-Fi, known after pairing.
     pub wireless_name: Option<String>,
+    /// Set from DroidDock, and not given back yet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub location_set: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

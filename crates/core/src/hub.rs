@@ -428,6 +428,10 @@ impl Hub {
         }
         self.announce(&id, &info, &serial);
         self.publish();
+        let left = self.lock().store.phone(&id).is_ok_and(|p| p.location_set);
+        if left && self.lock().watched.get(&id).is_none_or(|w| w.location.is_none()) {
+            self.give_real_location_back(&id, &serial, info.api).await.ok();
+        }
         // By USB and by Wi-Fi at once, one of the two does the watching.
         while self.serial(&id).is_ok_and(|s| s != serial) {
             sleep(Duration::from_secs(1)).await;
@@ -874,6 +878,11 @@ impl Hub {
                 self.stop_emulator(&device.id).await.ok();
             }
         }
+        let phones: Vec<String> =
+            self.lock().watched.iter().filter(|(_, w)| w.location.is_some()).map(|(id, _)| id.clone()).collect();
+        for id in phones {
+            timeout(Duration::from_secs(4), self.use_real_location(&id)).await.ok();
+        }
         if recording {
             sleep(Duration::from_millis(300)).await;
         }
@@ -1191,6 +1200,9 @@ impl Hub {
             if let Some((_, old)) = watched.location.replace((position, repeat)) {
                 old.abort();
             }
+            if let Ok(phone) = inner.store.phone(id) {
+                phone.location_set = true;
+            }
             inner.store.add_place(Place { name: name.trim().into(), position: position.text() })?;
         }
         self.publish();
@@ -1205,7 +1217,19 @@ impl Hub {
         if id.starts_with(AVD) {
             return Ok(()); // an emulator has no real location to go back to
         }
-        location::clear(&self.adb(), &self.ready_serial(id)?).await
+        let serial = self.ready_serial(id)?;
+        let api = self.lock().links.get(&serial).map_or(0, |l| l.info.api);
+        self.give_real_location_back(id, &serial, api).await
+    }
+
+    /// Also for a phone that was unplugged while its location was set.
+    async fn give_real_location_back(&self, id: &str, serial: &str, api: u32) -> Result<()> {
+        location::clear(&self.adb(), serial, api).await?;
+        let mut inner = self.lock();
+        if let Ok(phone) = inner.store.phone(id) {
+            phone.location_set = false;
+        }
+        inner.store.save()
     }
 
     // ---- the Android tools ----

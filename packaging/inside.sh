@@ -16,17 +16,17 @@ test -n "$install"
 case " $ID ${ID_LIKE:-} " in
   *suse*)
     zypper -n --gpg-auto-import-keys refresh > /dev/null
-    zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps ${WHY:+gdb}
+    zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps dejavu-fonts ${WHY:+gdb}
     ;;
   *" fedora "*)
-    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng ${WHY:+gdb}
+    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng dejavu-sans-fonts ${WHY:+gdb}
     ;;
   *" arch "*)
-    pacman -Syu --noconfirm ${install#pacman -S } xorg-server-xvfb xdotool imagemagick dbus procps ${WHY:+gdb}-ng
+    pacman -Syu --noconfirm ${install#pacman -S } xorg-server-xvfb xdotool imagemagick dbus procps-ng ttf-dejavu
     ;;
   *)
     apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ${install#apt install } xvfb xdotool imagemagick dbus procps ${WHY:+gdb}
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ${install#apt install } xvfb xdotool imagemagick dbus procps fonts-dejavu-core ${WHY:+gdb}
     ;;
 esac > /tmp/installed 2>&1 || { tail -30 /tmp/installed; exit 1; }
 
@@ -46,18 +46,15 @@ for _ in $(seq 100); do
   sleep 0.3
 done
 sleep 4
+if test -n "${WHY:-}"; then
+  web=$(pgrep WebKitWebProces | head -1)
+  gdb -p "$web" -batch -ex 'set debuginfod enabled off' -ex 'handle SIGPIPE nostop noprint' -ex continue -ex 'bt 40' -ex 'info threads' > /tmp/why 2>&1 &
+  sleep 15
+fi
 xdotool mousemove 185 24 click 1
 sleep 8
 import -window root "$picture"
-if test -n "${WHY:-}"; then
-  ps -eo pid,stat,wchan:20,pcpu,comm --sort=-pcpu | head -15
-  sleep 20
-  import -window root "${picture%.png}-later.png"
-  for p in $(pgrep -x droiddock; pgrep WebKitWebProces); do
-    echo "---- $p $(cat /proc/$p/comm)"
-    gdb -p "$p" -batch -ex 'set debuginfod enabled off' -ex 'thread apply all bt 14' 2>&1 | grep -E '^(Thread|#)' | cut -c1-150 | head -150
-  done
-fi
+test -z "${WHY:-}" || { sleep 15; grep -vE '^\[(New|Thread)' /tmp/why | cut -c1-220 | tail -90; }
 pkill -x droiddock || true
 END
 look() {
