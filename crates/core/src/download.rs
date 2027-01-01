@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sha1::{Digest, Sha1};
+use sha2::Sha256;
 
 use crate::error::{Context, Error, Result};
 
@@ -29,7 +30,8 @@ impl Cancel {
 pub struct Download<'a> {
     pub url: &'a str,
     pub size: u64,
-    pub sha1: &'a str,
+    /// SHA-1 for Google's files, as Google lists them. SHA-256 for DroidDock's own.
+    pub checksum: &'a str,
 }
 
 const TRIES: u32 = 5;
@@ -40,11 +42,11 @@ pub fn download(what: &Download, dir: &Path, cancel: &Cancel, mut progress: impl
     fs::create_dir_all(dir).context("The download folder could not be made")?;
     let name = what.url.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or("download");
     let done = dir.join(name);
-    if done.is_file() && matches_checksum(&done, what.sha1)? {
+    if done.is_file() && matches_checksum(&done, what.checksum)? {
         progress(what.size);
         return Ok(done);
     }
-    let part = dir.join(format!("{name}.{}.part", &what.sha1[..what.sha1.len().min(8)]));
+    let part = dir.join(format!("{name}.{}.part", &what.checksum[..what.checksum.len().min(8)]));
     let mut tries = 0;
     loop {
         let before = part.metadata().map_or(0, |m| m.len());
@@ -61,7 +63,7 @@ pub fn download(what: &Download, dir: &Path, cancel: &Cancel, mut progress: impl
             }
         }
     }
-    if !matches_checksum(&part, what.sha1)? {
+    if !matches_checksum(&part, what.checksum)? {
         fs::remove_file(&part).ok();
         return Err(Error::new("The downloaded file was damaged, so it was thrown away. Try the download again"));
     }
@@ -122,18 +124,26 @@ fn fetch(what: &Download, part: &Path, cancel: &Cancel, progress: &mut impl FnMu
     Ok(())
 }
 
-fn matches_checksum(file: &Path, sha1: &str) -> Result<bool> {
+fn matches_checksum(file: &Path, checksum: &str) -> Result<bool> {
+    // The length says which kind it is.
+    let found = match checksum.len() {
+        64 => hash_file::<Sha256>(file)?,
+        _ => hash_file::<Sha1>(file)?,
+    };
+    Ok(found.eq_ignore_ascii_case(checksum))
+}
+
+fn hash_file<H: Digest>(file: &Path) -> Result<String> {
     let mut file = File::open(file).context("The downloaded file could not be read")?;
-    let mut hash = Sha1::new();
+    let mut hash = H::new();
     let mut buffer = vec![0u8; 256 * 1024];
     loop {
         let n = file.read(&mut buffer).context("The downloaded file could not be read")?;
         if n == 0 {
-            break;
+            return Ok(hex(&hash.finalize()));
         }
         hash.update(&buffer[..n]);
     }
-    Ok(hex(&hash.finalize()) == sha1.to_ascii_lowercase())
 }
 
 pub fn hex(bytes: &[u8]) -> String {
@@ -188,7 +198,7 @@ mod tests {
         let sum = sha(&body);
         let (url, server) = flaky_server(body.clone(), 1);
         let dir = tempfile::tempdir().unwrap();
-        let what = Download { url: &url, size: body.len() as u64, sha1: &sum };
+        let what = Download { url: &url, size: body.len() as u64, checksum: &sum };
         let mut last = 0;
         let file = download(&what, dir.path(), &Cancel::default(), |n| last = n).unwrap();
         assert_eq!(fs::read(file).unwrap(), body);
@@ -202,7 +212,7 @@ mod tests {
     fn throws_away_a_damaged_file() {
         let (url, server) = flaky_server(b"not what was promised".to_vec(), 0);
         let dir = tempfile::tempdir().unwrap();
-        let what = Download { url: &url, size: 21, sha1: &sha(b"the real file") };
+        let what = Download { url: &url, size: 21, checksum: &sha(b"the real file") };
         let error = download(&what, dir.path(), &Cancel::default(), |_| {}).unwrap_err();
         assert!(error.to_string().contains("damaged"));
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
@@ -210,10 +220,21 @@ mod tests {
     }
 
     #[test]
+    fn knows_both_kinds_of_checksum() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a");
+        fs::write(&file, b"done").unwrap();
+        assert!(matches_checksum(&file, &sha(b"done").to_uppercase()).unwrap());
+        assert!(matches_checksum(&file, &hex(&Sha256::digest(b"done"))).unwrap());
+        assert!(!matches_checksum(&file, &hex(&Sha256::digest(b"other"))).unwrap());
+        assert!(!matches_checksum(&file, "").unwrap());
+    }
+
+    #[test]
     fn uses_a_finished_download_again() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("tool.zip"), b"done").unwrap();
-        let what = Download { url: "http://127.0.0.1:1/tool.zip", size: 4, sha1: &sha(b"done") };
+        let what = Download { url: "http://127.0.0.1:1/tool.zip", size: 4, checksum: &sha(b"done") };
         assert!(download(&what, dir.path(), &Cancel::default(), |_| {}).is_ok());
     }
 }

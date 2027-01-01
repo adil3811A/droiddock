@@ -4,10 +4,11 @@ use std::sync::Mutex;
 
 use droiddock_core::avd::{Model, NewAvd, MODELS};
 use droiddock_core::control::Control;
-use droiddock_core::error::{Context, Result};
+use droiddock_core::error::{Context, Error, Result};
 use droiddock_core::hub::{AndroidVersion, Hub, Offer, State as HubState};
 use droiddock_core::mirror::Codec;
 use droiddock_core::store::{FrameRate, Theme};
+use droiddock_core::update::{NewVersion, Next};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
@@ -183,6 +184,38 @@ fn set_frame_rate(hub: Hubs, rate: FrameRate) -> Result<()> {
     hub.change_settings(|s| s.frame_rate = rate)
 }
 
+#[tauri::command]
+fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[tauri::command]
+async fn new_version(hub: Hubs<'_>) -> Result<Option<NewVersion>> {
+    hub.new_version(env!("CARGO_PKG_VERSION")).await
+}
+
+#[tauri::command]
+async fn update(hub: Hubs<'_>, version: NewVersion) -> Result<Next> {
+    hub.update(version).await
+}
+
+/// Opens DroidDock's own release page in the browser.
+#[tauri::command]
+fn open_page(url: String) -> Result<()> {
+    if !url.starts_with("https://github.com/adil3811A/droiddock/") {
+        return Err(Error::new("Only DroidDock's own page can be opened from here"));
+    }
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(program).arg(url).spawn().context("The page could not be opened")?;
+    Ok(())
+}
+
 /// The window's own frame follows the chosen mode too.
 pub fn use_theme(app: &AppHandle, theme: Theme) {
     let theme = match theme {
@@ -263,6 +296,10 @@ pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 
         copy,
         paste,
         terminal_command,
-        add_terminal_command
+        add_terminal_command,
+        version,
+        new_version,
+        update,
+        open_page
     ]
 }

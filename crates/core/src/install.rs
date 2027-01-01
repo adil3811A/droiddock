@@ -12,7 +12,7 @@ use crate::sdk::Sdk;
 
 /// Downloads, checks and unpacks one package. `progress` gets the bytes so far.
 pub fn install(sdk: &Sdk, package: &Package, cancel: &Cancel, progress: impl FnMut(u64)) -> Result<()> {
-    let what = Download { url: &package.url, size: package.size, sha1: &package.sha1 };
+    let what = Download { url: &package.url, size: package.size, checksum: &package.sha1 };
     let downloads = sdk.root.join(".downloads");
     let file = download(&what, &downloads, cancel, progress)?;
     unpack(&file, &sdk.package_dir(&package.id))?;

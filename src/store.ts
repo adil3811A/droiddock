@@ -1,6 +1,15 @@
 // What the window shows, kept in one place. The Rust side sends changes.
 import { computed, signal } from "@preact/signals";
-import { api, type HubEvent, type LogLine, type Notification, type Pairing, type Progress, type State } from "./api";
+import {
+  api,
+  type HubEvent,
+  type LogLine,
+  type NewVersion,
+  type Notification,
+  type Pairing,
+  type Progress,
+  type State,
+} from "./api";
 import { errorText } from "./format";
 
 export const DEVICES = "devices";
@@ -13,7 +22,8 @@ export type Dialog =
   | { name: "create" }
   | { name: "delete" | "wipe" | "remove" | "rename"; device: string }
   | { name: "tools" }
-  | { name: "settings" };
+  | { name: "settings" }
+  | { name: "update" };
 
 export const state = signal<State | null>(null);
 /** The tab on display: the list of devices, or one device. */
@@ -29,6 +39,9 @@ export const logs = signal<LogLine[]>([]);
 export const toasts = signal<Toast[]>([]);
 /** Crashes that came since the list was last opened. */
 export const unseen = signal(0);
+
+/** A newer DroidDock, if there is one. */
+export const newVersion = signal<NewVersion | null>(null);
 
 export interface Toast {
   id: number;
@@ -130,4 +143,13 @@ export async function start() {
   await api.listen(handle);
   useState(await api.ready());
   if (!state.value?.hasTools) dialog.value = { name: "tools" };
+  // Without internet there is simply no news.
+  setTimeout(() => {
+    api.newVersion().then(
+      (found) => {
+        newVersion.value = found;
+      },
+      () => {},
+    );
+  }, 5000);
 }

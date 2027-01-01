@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { api, type Device } from "../api";
 import { description, size } from "../format";
-import { attempt, type Dialog, devices, dialog, showTab, state } from "../store";
+import { attempt, type Dialog, devices, dialog, newVersion, showTab, state } from "../store";
 import { Button, DeviceStatus, IconButton, useDismiss } from "../ui";
 
 const open = (next: Dialog) => {
@@ -27,6 +27,12 @@ export function StartScreen() {
           <Button kind="primary" onClick={() => open({ name: "tools" })}>
             Set up
           </Button>
+        </p>
+      )}
+      {newVersion.value && (
+        <p class="notice">
+          <span>{`DroidDock ${newVersion.value.version} is ready. It is installed only if you agree.`}</span>
+          <Button onClick={() => open({ name: "update" })}>See what is new</Button>
         </p>
       )}
       {!needsTools && problem && (

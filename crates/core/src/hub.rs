@@ -28,6 +28,7 @@ use crate::repository::{android_name, Host, Package, Repository};
 use crate::sdk::Sdk;
 use crate::stats::{self, Sample, Stats};
 use crate::store::{Place, Settings, Store};
+use crate::update::{self, NewVersion};
 
 const STATS_EVERY: Duration = Duration::from_millis(1500);
 const LOGS_EVERY: Duration = Duration::from_millis(250);
@@ -234,6 +235,8 @@ struct Inner {
     adb: Adb,
     store: Store,
     problem: Option<String>,
+    /// True while an adb server answers, whoever started it.
+    adb_answers: bool,
     listed: Vec<AdbDevice>,
     links: BTreeMap<String, Link>,
     watched: HashMap<String, Watched>,
@@ -274,6 +277,7 @@ impl Hub {
             sdk,
             adb,
             problem: None,
+            adb_answers: false,
             listed: vec![],
             links: BTreeMap::new(),
             watched: HashMap::new(),
@@ -314,16 +318,13 @@ impl Hub {
     async fn follow_devices(&self) {
         loop {
             let adb = self.adb();
-            let known = self.lock().sdk.adb().is_some() || adb.program().is_none();
-            let result = match known {
-                true => self.follow_list(&adb).await,
-                false => Err(Error::new("")),
-            };
-            if let Err(e) = result {
+            if let Err(e) = self.follow_list(&adb).await {
                 let gone: Vec<String> = {
                     let mut inner = self.lock();
                     inner.listed.clear();
-                    inner.problem = Some(e.to_string()).filter(|t| !t.is_empty());
+                    inner.adb_answers = false;
+                    // Missing tools have a message of their own.
+                    inner.problem = inner.sdk.adb().map(|_| e.to_string());
                     inner.links.keys().cloned().collect()
                 };
                 gone.iter().for_each(|serial| self.unlink(serial));
@@ -338,7 +339,11 @@ impl Hub {
         let mut list = adb.track_devices().await?;
         loop {
             let devices = list.next().await?;
-            self.lock().problem = None;
+            {
+                let mut inner = self.lock();
+                inner.problem = None;
+                inner.adb_answers = true;
+            }
             self.update_list(devices);
         }
     }
@@ -935,11 +940,11 @@ impl Hub {
     /// Connects paired phones whenever they show up on the same Wi-Fi.
     async fn reconnect_phones(&self) {
         loop {
-            if self.lock().sdk.adb().is_none() {
-                sleep(Duration::from_secs(3)).await;
+            let adb = self.adb();
+            if adb.query("host:version").await.is_err() {
+                sleep(Duration::from_secs(2)).await;
                 continue;
             }
-            let adb = self.adb();
             let mut phones = pairing::listen(adb.clone(), pairing::CONNECTING);
             let mut tried: HashMap<String, Instant> = HashMap::new();
             while let Some(phone) = phones.recv().await {
@@ -1264,6 +1269,42 @@ impl Hub {
         result
     }
 
+    /// Looks for a newer DroidDock. Nothing is downloaded yet.
+    pub async fn new_version(&self, current: &str) -> Result<Option<NewVersion>> {
+        update::check(current, update::Package::this()).await
+    }
+
+    /// Downloads a newer DroidDock and puts it in place. Only after the
+    /// user's yes.
+    pub async fn update(&self, version: NewVersion) -> Result<update::Next> {
+        let cancel = {
+            let mut inner = self.lock();
+            if inner.download.is_some() {
+                return Err(Error::new("A download is already running"));
+            }
+            let cancel = Cancel::default();
+            inner.download = Some(cancel.clone());
+            cancel
+        };
+        let events = self.events.clone();
+        let folder = self.places.config.join("update");
+        let work = tokio::task::spawn_blocking(move || {
+            let title = format!("DroidDock {}", version.version);
+            let total = version.size;
+            let mut last = Instant::now() - Duration::from_secs(1);
+            update::install(&version, &folder, &cancel, |done| {
+                if done >= total || last.elapsed() > Duration::from_millis(200) {
+                    last = Instant::now();
+                    let unpacking = done >= total;
+                    events.send(Event::Download(Progress { title: title.clone(), done, total, unpacking })).ok();
+                }
+            })
+        });
+        let result = work.await.context("The download stopped").and_then(|r| r);
+        self.lock().download = None;
+        result
+    }
+
     pub fn stop_download(&self) {
         if let Some(cancel) = &self.lock().download {
             cancel.cancel();
@@ -1412,7 +1453,7 @@ impl Hub {
             devices,
             notifications: inner.notifications.iter().rev().cloned().collect(),
             settings: inner.store.saved.settings.clone(),
-            has_tools: inner.sdk.adb().is_some() || inner.adb.program().is_none() && !inner.listed.is_empty(),
+            has_tools: inner.sdk.adb().is_some() || inner.adb_answers,
             has_emulator: inner.sdk.emulator().is_some(),
             tools_folder: inner.sdk.root.clone(),
             problem: inner.problem.clone(),

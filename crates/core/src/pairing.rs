@@ -94,7 +94,7 @@ async fn listen_directly(kind: &str, sender: mpsc::Sender<Announcement>) {
 
 async fn ask_adb(adb: Adb, kind: &str, sender: mpsc::Sender<Announcement>) {
     // While pairing somebody is waiting. Otherwise there is no hurry.
-    let pause = if kind == PAIRING { Duration::from_secs(1) } else { Duration::from_secs(10) };
+    let pause = if kind == PAIRING { Duration::from_secs(1) } else { Duration::from_secs(5) };
     let mut clock = interval(pause);
     loop {
         clock.tick().await;

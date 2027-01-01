@@ -138,6 +138,16 @@ export interface TerminalCommand {
   foundByTerminal: boolean;
 }
 
+export interface NewVersion {
+  version: string;
+  notes: string;
+  page: string;
+  /** Empty when this installation is updated by hand. */
+  url: string;
+  size: number;
+  checksum: string;
+}
+
 export type Codec = "h264" | "vp8";
 
 export interface Point {
@@ -196,5 +206,9 @@ export const api = {
   copy: (text: string) => invoke<void>("copy", { text }),
   paste: () => invoke<string>("paste"),
   terminalCommand: () => invoke<TerminalCommand>("terminal_command"),
+  version: () => invoke<string>("version"),
+  newVersion: () => invoke<NewVersion | null>("new_version"),
+  update: (version: NewVersion) => invoke<"reopen" | "installer">("update", { version }),
+  openPage: (url: string) => invoke<void>("open_page", { url }),
   addTerminalCommand: () => invoke<TerminalCommand>("add_terminal_command"),
 };

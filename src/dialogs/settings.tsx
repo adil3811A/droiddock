@@ -12,6 +12,10 @@ export function SettingsDialog() {
   useEffect(() => {
     api.terminalCommand().then(setCommand, () => {});
   }, []);
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    api.version().then(setVersion, () => {});
+  }, []);
   const now = state.value;
   if (!now) return null;
   return (
@@ -81,6 +85,15 @@ export function SettingsDialog() {
             Set up
           </Button>
         )}
+      </div>
+      <div class="setting">
+        <div>
+          <strong>{`DroidDock ${version}`}</strong>
+          <p class="hint">
+            Logs, screenshots and recordings stay on this computer. There is no account. The live screen uses scrcpy,
+            under the Apache License 2.0.
+          </p>
+        </div>
       </div>
     </DialogBox>
   );

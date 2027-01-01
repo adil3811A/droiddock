@@ -4,6 +4,7 @@ import { CreateDialog } from "./create";
 import { PairDialog } from "./pair";
 import { SettingsDialog } from "./settings";
 import { ToolsDialog } from "./tools";
+import { UpdateDialog } from "./update";
 
 export function Dialogs() {
   const shown = dialog.value;
@@ -16,6 +17,8 @@ export function Dialogs() {
       return <ToolsDialog />;
     case "settings":
       return <SettingsDialog />;
+    case "update":
+      return <UpdateDialog />;
     case "rename":
       return <RenameDialog id={shown.device} />;
     case "delete":

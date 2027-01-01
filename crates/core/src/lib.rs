@@ -22,6 +22,7 @@ pub mod repository;
 pub mod sdk;
 pub mod stats;
 pub mod store;
+pub mod update;
 pub mod view;
 
 pub use error::{Error, Result};
