@@ -72,6 +72,7 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 | Requirement | State | How |
 | --- | --- | --- |
 | Starts at 30 frames, goes up to 60 when that is easy, and drops back. A setting can fix it | Tested | `pace.test.ts` |
+| A click made while the picture changes its size still counts | Tested | `live-screen.test.tsx` |
 | Only the tab on display streams its screen | Tested | Real app: the pretend phones count their open screens |
 
 ## Systems
@@ -129,5 +130,5 @@ Each screen was pictured in the real app and compared with the design by eye.
 | Set location | Matches | Matches |
 | A crash, and its notification | Matches | Matches |
 | List of notifications | Matches | Matches |
-| Create an emulator | Used in the real run, not compared by eye | Not compared by eye |
+| Create an emulator, with a link to Google's terms added | Matches | Matches |
 | First start and settings, which the design does not show | Made in the same style | Made in the same style |
