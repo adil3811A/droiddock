@@ -68,7 +68,8 @@ jobs:
           codesign --verify --deep "$app"
           lipo -info "$app/Contents/MacOS/droiddock"
           "$app/Contents/MacOS/droiddock" --help
-          "$app/Contents/MacOS/droiddock" & sleep 8; kill $!
+          cargo build -p droiddock-fake-device
+          node e2e/window.mjs "$app/Contents/MacOS/droiddock"
       - run: mkdir builds && cp target/universal-apple-darwin/release/bundle/dmg/*.dmg builds/ && packaging/small-enough.sh builds
       - uses: actions/upload-artifact@v4
         with: { name: build-mac, path: builds, if-no-files-found: error }
@@ -87,6 +88,8 @@ jobs:
           packaging/small-enough.sh builds
           MSYS_NO_PATHCONV=1 builds/*-setup.exe /S
           "$LOCALAPPDATA/DroidDock/droiddock.exe" --help
+          cargo build -p droiddock-fake-device
+          node e2e/window.mjs "$LOCALAPPDATA/DroidDock/droiddock.exe"
       - uses: actions/upload-artifact@v4
         with: { name: build-windows, path: builds, if-no-files-found: error }
 

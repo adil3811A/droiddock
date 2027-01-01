@@ -33,7 +33,7 @@ Every line of the two requirements documents and every screen of the design is h
 
 | Requirement | State | How |
 | --- | --- | --- |
-| Linux, Mac and Windows | Tested | All unit tests run on all three. The Linux files are opened on eight systems. On Mac and Windows the finished app is installed and started, but nobody has looked at its window yet |
+| Linux, Mac and Windows | Tested | All unit tests run on all three. The Linux files are opened on eight systems. On Mac and Windows the finished app is started and plays a pretend phone's screen (`e2e/window.mjs`), but nobody has looked at its window there yet |
 | Rust and Tauri, TypeScript, the system's own web view | Done | |
 | Missing Android tools are installed on first start, after the size and a yes | Tested | `screens.test.tsx`, real app with Google's real server |
 | Android tools that are there already are used | Tested | `sdk` unit tests |
@@ -60,11 +60,11 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 
 | Requirement | Target | Measured here |
 | --- | --- | --- |
-| Download size | Under 30 MB | 3 to 9 MB. Each build fails if a file is larger than 30 MB |
+| Download size | Under 30 MB | 3 to 7 MB. Each build fails if a file is larger than 30 MB |
 | Start time | Within 2 seconds | 0.3 seconds the first time, 0.25 after that |
 | Memory, with one phone on screen | Under 250 MB | 249 MB, with the system's web view counted in. Right at the limit |
 | Processor use when nothing is happening | Under 2% | 0.4% of one core |
-| From a click to the screen reacting, by USB | Under 150 ms | 45 ms in the middle of 20 clicks, without the phone's own time and the cable |
+| From a click to the screen reacting, by USB | Under 150 ms | 34 ms in the middle of 30 clicks and 69 ms at most, without the phone's own time and the cable |
 | Smoothness | 60 frames on a strong laptop, 30 on a weak one | The choice is tested in `pace.test.ts`. Not measured on a laptop |
 | Memory and CPU figures | Every 1 to 2 seconds | Every 1.5 seconds |
 | From a crash to its notification | Within 2 seconds | About 0.5 seconds on a real emulator |

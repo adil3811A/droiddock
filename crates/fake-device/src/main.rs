@@ -32,6 +32,10 @@ async fn main() -> std::io::Result<()> {
         }
         adb.play(video);
     }
+    // "later" leaves time to open DroidDock first, which then shows the phone.
+    if arguments.iter().any(|a| a == "later") {
+        sleep(Duration::from_secs(20)).await;
+    }
     adb.plug_in(FakeDevice::phone(PHONE, PHONE));
     adb.plug_in(FakeDevice { api: 35, android: "15".into(), ..FakeDevice::emulator(5554, "Test_phone_15") });
     println!("A pretend phone and emulator are connected on port {port}.");
