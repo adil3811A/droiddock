@@ -16,17 +16,17 @@ test -n "$install"
 case " $ID ${ID_LIKE:-} " in
   *suse*)
     zypper -n --gpg-auto-import-keys refresh > /dev/null
-    zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps
+    zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps ${WHY:+gdb}
     ;;
   *" fedora "*)
-    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng
+    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng ${WHY:+gdb}
     ;;
   *" arch "*)
-    pacman -Syu --noconfirm ${install#pacman -S } xorg-server-xvfb xdotool imagemagick dbus procps-ng
+    pacman -Syu --noconfirm ${install#pacman -S } xorg-server-xvfb xdotool imagemagick dbus procps ${WHY:+gdb}-ng
     ;;
   *)
     apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ${install#apt install } xvfb xdotool imagemagick dbus procps
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ${install#apt install } xvfb xdotool imagemagick dbus procps ${WHY:+gdb}
     ;;
 esac > /tmp/installed 2>&1 || { tail -30 /tmp/installed; exit 1; }
 
@@ -49,6 +49,15 @@ sleep 4
 xdotool mousemove 185 24 click 1
 sleep 8
 import -window root "$picture"
+if test -n "${WHY:-}"; then
+  ps -eo pid,stat,wchan:20,pcpu,comm --sort=-pcpu | head -15
+  sleep 20
+  import -window root "${picture%.png}-later.png"
+  for p in $(pgrep -x droiddock; pgrep WebKitWebProces); do
+    echo "---- $p $(cat /proc/$p/comm)"
+    gdb -p "$p" -batch -ex 'set debuginfod enabled off' -ex 'thread apply all bt 14' 2>&1 | grep -E '^(Thread|#)' | cut -c1-150 | head -150
+  done
+fi
 pkill -x droiddock || true
 END
 look() {
@@ -58,8 +67,10 @@ look() {
   DISPLAY=:7 dbus-run-session -- bash /tmp/look.sh "$@" > /tmp/errors 2>&1 || true
   kill "$display"; wait "$display" 2> /dev/null || true
   test -s "$1" || { cat /tmp/errors; exit 1; }
+  test -z "${WHY:-}" || cat /tmp/errors
 }
 look /out/screen.png "$image"
+test -z "${WHY:-}" || exit 0
 
 case " $ID ${ID_LIKE:-} " in
   *suse*) zypper -n --no-gpg-checks install /builds/*.rpm ;;

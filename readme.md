@@ -53,14 +53,14 @@ chmod +x DroidDock-*.AppImage
 ./DroidDock-*.AppImage
 ```
 
-DroidDock uses the web view of your system, WebKitGTK 4.1, which is why it is so small. The `.deb` and `.rpm` files bring it along. If the AppImage does not find it, it tells you the command for your system:
+DroidDock uses the web view of your system, WebKitGTK 4.1, and its video players, which is why it is so small. The `.deb` and `.rpm` files bring it along. If the AppImage does not find it, it tells you the command for your system:
 
 | System | Command |
 | --- | --- |
-| Ubuntu, Debian | `sudo apt install libwebkit2gtk-4.1-0` |
-| Fedora | `sudo dnf install webkit2gtk4.1` |
-| Arch | `sudo pacman -S webkit2gtk-4.1` |
-| openSUSE | `sudo zypper install libwebkit2gtk-4_1-0` |
+| Ubuntu, Debian | `sudo apt install libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav` |
+| Fedora | `sudo dnf install webkit2gtk4.1 gstreamer1-plugins-good` |
+| Arch | `sudo pacman -S webkit2gtk-4.1 gst-plugins-good gst-libav` |
+| openSUSE | `sudo zypper install libwebkit2gtk-4_1-0 gstreamer-plugins-good` |
 
 Systems older than these, such as Ubuntu 20.04 and Debian 11, do not have it, so DroidDock does not run there.
 

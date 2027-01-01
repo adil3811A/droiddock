@@ -205,6 +205,7 @@ export const api = {
   setTheme: (theme: Theme) => invoke<void>("set_theme", { theme }),
   setFrameRate: (rate: FrameRate) => invoke<void>("set_frame_rate", { rate }),
   copy: (text: string) => invoke<void>("copy", { text }),
+  videoHelp: () => invoke<string>("video_help"),
   usbCommand: () => invoke<string>("usb_command"),
   allowUsb: () => invoke<void>("allow_usb"),
   paste: () => invoke<string>("paste"),

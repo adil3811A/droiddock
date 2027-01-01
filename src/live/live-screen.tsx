@@ -122,9 +122,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
     playable().then((found) => {
       codecs = found;
       if (found.length === 0) {
-        setProblem(
-          "This computer’s web view cannot play video yet. Update your system, or install its GStreamer plugins on Linux.",
-        );
+        api.videoHelp().then(setProblem, () => setProblem("This computer could not play the video from the device."));
       }
       open();
     });

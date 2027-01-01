@@ -255,20 +255,20 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
     world.says("Ready").await;
 
     step("Location");
-    hub.set_location(&id, "19.0760, 72.8777", "Mumbai").await.unwrap();
-    world.says("Location: 19.0760, 72.8777").await;
-    hub.use_real_location(&id).await.unwrap();
-    // The way a phone gets its location is tried on the emulator too.
+    // The way a phone gets its location is tried on the emulator too. On
+    // Android 11 it has to come first: the emulator's own way leaves a time
+    // far in the future there, and Android then ignores anything older.
     use droiddock_core::location::{clear, hold, prepare, send, Position, COMMAND_API};
     let pune = Position { latitude: 18.5204, longitude: 73.8567 };
     if api < COMMAND_API {
         let held = hold(&hub.adb(), &serial, pune).await.unwrap();
-        sleep(Duration::from_secs(2)).await;
-        println!("{}", world.shell("ps -A | grep app_process; dumpsys location | head -70").await);
         world.says("Location: 18.5204, 73.8567").await;
         drop(held);
         sleep(Duration::from_secs(3)).await;
-        println!("{}", world.shell("ps -A | grep -c app_process; dumpsys location | grep -i mock").await);
+        let left = world.shell("ps -A | grep -c app_process; dumpsys location | grep -c mock]").await;
+        println!("left behind: {left:?}");
+        assert!(left.starts_with('0'), "the program ended");
+        assert!(!world.shell("dumpsys location").await.contains("gps provider [mock]"), "the real location is back");
     } else {
         prepare(&hub.adb(), &serial).await.unwrap();
         for _ in 0..3 {
@@ -278,6 +278,9 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
         world.says("Location: 18.5204, 73.8567").await;
         clear(&hub.adb(), &serial).await.unwrap();
     }
+    hub.set_location(&id, "19.0760, 72.8777", "Mumbai").await.unwrap();
+    world.says("Location: 19.0760, 72.8777").await;
+    hub.use_real_location(&id).await.unwrap();
 
     step("Mouse and keyboard");
     let mut screen = hub.mirror(&id, &Options::live(800, 30, Codec::H264)).await.unwrap();

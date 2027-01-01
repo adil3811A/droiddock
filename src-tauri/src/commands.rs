@@ -271,6 +271,31 @@ async fn allow_usb(hub: State<'_, Hub>) -> Result<()> {
     hub.allow_usb().await
 }
 
+/// What to do when the web view cannot play video.
+#[tauri::command]
+fn video_help() -> String {
+    let system = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    match video_players(&system) {
+        Some(command) => format!("Your system has no video player for the live screen. In a terminal, run\n{command}\nand open DroidDock again."),
+        None => "The web view of this computer cannot play video yet. Update your system, and open DroidDock again.".into(),
+    }
+}
+
+/// The command that installs the players, going by `/etc/os-release`.
+fn video_players(system: &str) -> Option<&'static str> {
+    let is_like = |name: &str| {
+        system.lines().filter(|l| l.starts_with("ID=") || l.starts_with("ID_LIKE=")).any(|l| l.contains(name))
+    };
+    [
+        ("debian", "sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav"),
+        ("fedora", "sudo dnf install gstreamer1-plugins-good"),
+        ("arch", "sudo pacman -S gst-plugins-good gst-libav"),
+        ("suse", "sudo zypper install gstreamer-plugins-good"),
+    ]
+    .into_iter()
+    .find_map(|(name, command)| is_like(name).then_some(command))
+}
+
 pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         ready,
@@ -309,9 +334,26 @@ pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 
         add_terminal_command,
         usb_command,
         allow_usb,
+        video_help,
         version,
         new_version,
         update,
         open_page
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_how_to_get_the_video_players() {
+        let of = |text| video_players(text).unwrap_or_default();
+        assert!(of("NAME=x\nID=linuxmint\nID_LIKE=\"ubuntu debian\"\n").contains("apt"));
+        assert!(of("ID=debian\n").contains("apt"));
+        assert!(of("ID=manjaro\nID_LIKE=arch\n").contains("pacman"));
+        assert!(of("ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n").contains("zypper"));
+        assert!(of("ID=fedora\nVARIANT=arch\n").contains("dnf"));
+        assert_eq!(video_players(""), None);
+    }
 }

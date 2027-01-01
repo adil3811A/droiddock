@@ -11,10 +11,10 @@ has() {
 if ! has libwebkit2gtk-4.1.so.0; then
   . /etc/os-release 2>/dev/null
   case " $ID $ID_LIKE " in
-    *" fedora "* | *" rhel "*) how="sudo dnf install webkit2gtk4.1" ;;
-    *" debian "* | *" ubuntu "*) how="sudo apt install libwebkit2gtk-4.1-0" ;;
-    *" arch "*) how="sudo pacman -S webkit2gtk-4.1" ;;
-    *suse*) how="sudo zypper install libwebkit2gtk-4_1-0" ;;
+    *" fedora "* | *" rhel "*) how="sudo dnf install webkit2gtk4.1 gstreamer1-plugins-good" ;;
+    *" debian "* | *" ubuntu "*) how="sudo apt install libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav" ;;
+    *" arch "*) how="sudo pacman -S webkit2gtk-4.1 gst-plugins-good gst-libav" ;;
+    *suse*) how="sudo zypper install libwebkit2gtk-4_1-0 gstreamer-plugins-good" ;;
     *) how="Install the package with libwebkit2gtk-4.1.so.0" ;;
   esac
   text="DroidDock needs your system's web view (WebKitGTK 4.1), which is missing. Get it with:

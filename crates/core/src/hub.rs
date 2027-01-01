@@ -488,13 +488,29 @@ impl Hub {
         }
     }
 
+    /// Learns the names of the apps, and again when an app opens that was
+    /// not there before.
     async fn learn_names(&self, serial: String, id: String) {
         sleep(Duration::from_secs(2)).await;
         let adb = self.adb();
-        if let Ok(names) = mirror::app_names(&adb, &serial).await {
-            if !names.is_empty() {
-                self.lock().watched.entry(id).or_default().names = names.into_iter().collect();
-                self.publish();
+        let mut asked_for = HashSet::new();
+        loop {
+            if let Ok(names) = mirror::app_names(&adb, &serial).await {
+                if !names.is_empty() {
+                    self.lock().watched.entry(id.clone()).or_default().names = names.into_iter().collect();
+                    self.publish();
+                }
+            }
+            loop {
+                sleep(Duration::from_secs(1)).await;
+                let inner = self.lock();
+                let Some(watched) = inner.watched.get(&id) else { continue };
+                let Some(open) = watched.sample.as_ref().map(|s| &s.package).filter(|p| !p.is_empty()) else {
+                    continue;
+                };
+                if !watched.names.contains_key(open) && asked_for.insert(open.clone()) {
+                    break;
+                }
             }
         }
     }

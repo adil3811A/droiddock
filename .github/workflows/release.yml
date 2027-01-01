@@ -117,6 +117,7 @@ jobs:
         with: { name: pretend-phone, path: builds }
       - run: sudo apt-get update && sudo apt-get install -y imagemagick tesseract-ocr
       - run: chmod +x builds/fake-device builds/*.AppImage && packaging/try-on.sh ${{ matrix.image }} builds pictures
+        env: { WHY: "${{ contains('debian:13 fedora:latest opensuse/tumbleweed', matrix.image) && 'yes' || '' }}" }
       - run: echo "name=$(echo '${{ matrix.image }}' | tr ':/' '--')" >> "$GITHUB_OUTPUT"
         id: image
         if: always()
