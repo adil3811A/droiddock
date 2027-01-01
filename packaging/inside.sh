@@ -16,17 +16,17 @@ test -n "$install"
 case " $ID ${ID_LIKE:-} " in
   *suse*)
     zypper -n --gpg-auto-import-keys refresh > /dev/null
-    zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps dejavu-fonts ${WHY:+gdb}
+    zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps dejavu-fonts
     ;;
   *" fedora "*)
-    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng dejavu-sans-fonts ${WHY:+gdb}
+    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng dejavu-sans-fonts
     ;;
   *" arch "*)
     pacman -Syu --noconfirm ${install#pacman -S } xorg-server-xvfb xdotool imagemagick dbus procps-ng ttf-dejavu
     ;;
   *)
     apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ${install#apt install } xvfb xdotool imagemagick dbus procps fonts-dejavu-core ${WHY:+gdb}
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ${install#apt install } xvfb xdotool imagemagick dbus procps fonts-dejavu-core
     ;;
 esac > /tmp/installed 2>&1 || { tail -30 /tmp/installed; exit 1; }
 
@@ -46,15 +46,9 @@ for _ in $(seq 100); do
   sleep 0.3
 done
 sleep 4
-if test -n "${WHY:-}"; then
-  web=$(pgrep WebKitWebProces | head -1)
-  gdb -p "$web" -batch -ex 'set debuginfod enabled off' -ex 'handle SIGPIPE nostop noprint' -ex continue -ex 'bt 40' -ex 'info threads' > /tmp/why 2>&1 &
-  sleep 15
-fi
 xdotool mousemove 185 24 click 1
 sleep 8
 import -window root "$picture"
-test -z "${WHY:-}" || { sleep 15; grep -vE '^\[(New|Thread)' /tmp/why | cut -c1-220 | tail -90; }
 pkill -x droiddock || true
 END
 look() {
@@ -64,10 +58,18 @@ look() {
   DISPLAY=:7 dbus-run-session -- bash /tmp/look.sh "$@" > /tmp/errors 2>&1 || true
   kill "$display"; wait "$display" 2> /dev/null || true
   test -s "$1" || { cat /tmp/errors; exit 1; }
-  test -z "${WHY:-}" || cat /tmp/errors
 }
 look /out/screen.png "$image"
-test -z "${WHY:-}" || exit 0
+if test -n "${WHY:-}"; then
+  cat /tmp/errors | grep -v dbus-daemon | tail -5
+  ls /usr/lib/*/dri /usr/lib64/dri /usr/lib/*/libEGL_mesa* /usr/lib64/libEGL_mesa* 2> /dev/null | head -8
+  try() { name=$1; shift; (export "$@"; look "/out/$name.png" "$image"); echo "$name: $*; $(grep -c 'page stopped' /tmp/errors) crashes"; }
+  try v1 WEBKIT_DISABLE_DMABUF_RENDERER=0
+  try v2 WEBKIT_GST_DISABLE_GL_SINK=1
+  try v3 WEBKIT_DISABLE_DMABUF_RENDERER=0 WEBKIT_DISABLE_COMPOSITING_MODE=1
+  try v4 WEBKIT_DISABLE_COMPOSITING_MODE=1
+  exit 0
+fi
 
 case " $ID ${ID_LIKE:-} " in
   *suse*) zypper -n --no-gpg-checks install /builds/*.rpm ;;
