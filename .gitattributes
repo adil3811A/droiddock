@@ -2,4 +2,5 @@
 vendor/scrcpy/scrcpy-server-* binary
 *.png binary
 *.ico binary
+*.h264 binary
 *.icns binary

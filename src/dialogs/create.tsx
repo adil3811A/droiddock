@@ -121,16 +121,20 @@ export function CreateDialog() {
               </select>
             </Field>
             <Field id="ram" label="RAM">
-              <select id="ram" value={ramGb} onChange={(e) => setRam(Number(e.currentTarget.value))}>
+              <select id="ram" value={String(ramGb)} onChange={(e) => setRam(Number(e.currentTarget.value))}>
                 {RAM.map((gb) => (
-                  <option key={gb} value={gb}>{`${gb} GB`}</option>
+                  <option key={gb} value={String(gb)}>{`${gb} GB`}</option>
                 ))}
               </select>
             </Field>
             <Field id="storage" label="Storage">
-              <select id="storage" value={storageGb} onChange={(e) => setStorage(Number(e.currentTarget.value))}>
+              <select
+                id="storage"
+                value={String(storageGb)}
+                onChange={(e) => setStorage(Number(e.currentTarget.value))}
+              >
                 {STORAGE.map((gb) => (
-                  <option key={gb} value={gb}>{`${gb} GB`}</option>
+                  <option key={gb} value={String(gb)}>{`${gb} GB`}</option>
                 ))}
               </select>
             </Field>

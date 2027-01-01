@@ -13,21 +13,21 @@ const TEXTS = {
     text: "The emulator and everything on it will be removed from this computer. This cannot be undone.",
     keep: "Keep it",
     act: "Delete emulator",
-    run: api.deleteEmulator,
+    run: (id: string) => api.deleteEmulator(id),
   },
   wipe: {
     title: (name: string) => `Wipe ${name}?`,
     text: "All apps, files and settings on the emulator will be removed, as if it were new. This cannot be undone.",
     keep: "Keep the data",
     act: "Wipe all data",
-    run: api.wipeEmulator,
+    run: (id: string) => api.wipeEmulator(id),
   },
   remove: {
     title: (name: string) => `Remove ${name}?`,
     text: "The phone leaves this list. Nothing changes on the phone, and you can connect it again at any time.",
     keep: "Keep it",
     act: "Remove phone",
-    run: api.removePhone,
+    run: (id: string) => api.removePhone(id),
   },
 };
 
