@@ -37,6 +37,7 @@ pub struct FakeDevice {
     /// Share of the processor, from 0 to 100.
     pub cpu: u64,
     pub clock: String,
+    pub on_its_side: bool,
 }
 
 impl FakeDevice {
@@ -58,6 +59,7 @@ impl FakeDevice {
             memory_kb: 145_408,
             cpu: 11,
             clock: "01-02 00:54:00".into(),
+            on_its_side: false,
         }
     }
 
@@ -366,6 +368,9 @@ impl FakeAdb {
             d.clock + "\n"
         } else if command == format!("cat /proc/{}/cmdline", d.pid) {
             format!("{}\0\0\0", d.package)
+        } else if command.contains("dumpsys window displays") {
+            let now = if d.on_its_side { "1200x540" } else { "540x1200" };
+            format!("1\n  Display: mDisplayId=0\n    init=540x1200 420dpi cur={now} app={now}\n")
         } else if command == "screencap -p" {
             return (b"\x89PNG\r\n\x1a\nnot really a picture".to_vec(), 0);
         } else {

@@ -666,3 +666,20 @@ async fn says_so_when_linux_does_not_allow_the_phone_by_usb() {
     assert_eq!(world.device(PHONE, |d| d.ready).await.status, Status::Usb);
     assert!(!world.hub.state().devices.iter().any(|d| d.status == Status::Blocked));
 }
+
+#[tokio::test]
+async fn turns_the_screen_and_lets_it_turn_by_itself_again() {
+    let world = World::with_phone().await;
+    let asked = |text: &str| world.adb.commands().iter().filter(|c| c.contains(text)).count();
+    world.hub.rotate(PHONE).await.unwrap();
+    assert_eq!(asked("accelerometer_rotation 0; settings put system user_rotation 1"), 1);
+    world.adb.update(SERIAL, |d| d.on_its_side = true);
+    world.hub.rotate(PHONE).await.unwrap();
+    assert_eq!(asked("user_rotation 0; settings put system accelerometer_rotation 1"), 1);
+
+    // Closing DroidDock does the same.
+    world.adb.update(SERIAL, |d| d.on_its_side = false);
+    world.hub.rotate(PHONE).await.unwrap();
+    world.hub.close().await;
+    assert_eq!(asked("user_rotation 0; settings put system accelerometer_rotation 1"), 2);
+}

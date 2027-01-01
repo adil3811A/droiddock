@@ -19,6 +19,7 @@ pub mod mp4;
 pub mod pairing;
 pub mod process;
 pub mod repository;
+pub mod rotation;
 pub mod sdk;
 pub mod stats;
 pub mod store;

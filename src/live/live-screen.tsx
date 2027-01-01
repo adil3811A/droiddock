@@ -40,6 +40,8 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
   const [problem, setProblem] = useState("");
   const [attemptNumber, setAttempt] = useState(0);
   const live = useRef<Stream | null>(null);
+  /** The stream that got the mouse button's press. It gets the release too. */
+  const holding = useRef<Stream | null>(null);
 
   const scale = Math.min(room.width / picture.width, room.height / picture.height);
   const width = Math.max(1, Math.floor(picture.width * scale));
@@ -61,6 +63,17 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
       if (!stream) return;
       stream.player.close();
       stream.id.then(api.closeScreen).catch(() => {});
+    };
+    /** A stream that was replaced stays for a moment, so that no click that is
+     * still on its way gets lost. */
+    const retire = (stream: Stream | null) => {
+      if (!stream) return;
+      stream.player.close();
+      const end = () => {
+        if (holding.current === stream) setTimeout(end, 200);
+        else stream.id.then(api.closeScreen).catch(() => {});
+      };
+      setTimeout(end, 1000);
     };
     const fps = () => (wanted.current.frameRate === "auto" ? pace.rate : Number(wanted.current.frameRate));
     const again = (wait: number) => {
@@ -89,7 +102,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
       stream.player = new Player(target, {
         onSize: (w, h) => setPicture({ width: w, height: h }),
         onStart: () => {
-          close(live.current);
+          retire(live.current);
           live.current = stream;
           next = null;
           setShown(true);
@@ -129,7 +142,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
 
     const clock = setInterval(() => {
       const stream = live.current;
-      if (!stream || next) return;
+      if (!stream || next || holding.current) return;
       pace.add(stream.player.takeSecond());
       const sizeIsOff = Math.abs(wanted.current.size - stream.size) > stream.size * 0.2;
       if (sizeIsOff || fps() !== stream.fps) open();
@@ -147,7 +160,8 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
   }, [device.id, device.ready, hasRoom, attemptNumber]);
 
   send.current = (message) => {
-    live.current?.id.then((id) => api.control(id, message)).catch(() => {});
+    const stream = (message.type === "touch" && holding.current) || live.current;
+    stream?.id.then((id) => api.control(id, message)).catch(() => {});
   };
   const control = (message: Control) => send.current?.(message);
 
@@ -163,6 +177,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
     if (event.button === 2) return control({ type: "back" });
     if (event.button !== 0) return;
     pressed.current = true;
+    holding.current = live.current;
     canvas.current?.setPointerCapture(event.pointerId);
     control({ type: "touch", touch: "down", at: place(event) });
   };
@@ -182,6 +197,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
     sendMove();
     pressed.current = false;
     control({ type: "touch", touch: "up", at: place(event) });
+    holding.current = null;
   };
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();

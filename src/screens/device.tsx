@@ -58,7 +58,7 @@ function LiveSide({ device }: { device: Device }) {
             icon="rotate"
             text="Rotate"
             disabled={off}
-            onClick={() => send.current?.({ type: "rotate" })}
+            onClick={() => attempt(api.rotate(device.id), "The screen was not turned")}
           />
           <ControlButton
             icon="camera"

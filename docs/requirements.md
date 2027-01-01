@@ -15,7 +15,7 @@ Every line of the two requirements documents and every screen of the design is h
 | 1 | Create, start, stop, wipe and delete emulators, without Android Studio | Tested | `avd` and `emulator` unit tests. Real emulator: created, started, stopped and deleted. Real app: a first evening from nothing (`e2e/google.test.mjs`) |
 | 2 | Connect phones by USB or wireless, and pair with a QR code | Needs a real phone | `devices.rs`: `a_phone_on_the_cable…`, `pairs_by_qr_code_and_reconnects_by_itself` |
 | 3 | Show the screen, and control it with mouse and keyboard | Tested, needs a real phone | Real emulator: a click and typed text reach a sample app. Real app: the picture has the right colour, and a click gets through |
-| 4 | Rotate, screenshot, record, set the location | Tested, needs a real phone | Real emulator: the sample app reports each turn and the location, set the phone's way on Android 11 and 16 too. The recording is checked with ffprobe |
+| 4 | Rotate, screenshot, record, set the location | Tested, needs a real phone | Real emulator: the sample app reports each turn, and that it stays turned, and the location, set the phone's way on Android 11 and 16 too. The recording is checked with ffprobe |
 | 5 | Memory and CPU of the running app | Tested | `stats` unit tests, real emulator |
 | 6 | The app's logs, with search and an errors filter | Tested | `logs` unit tests, `screens.test.tsx`, real emulator |
 | 7 | Show a crash when it happens, and copy the error with one tap | Tested | `crash` unit tests for Java, Kotlin, native, Flutter and React Native errors. Real emulator: a crash made by a click |

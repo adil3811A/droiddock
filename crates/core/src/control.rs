@@ -9,7 +9,6 @@ const TOUCH: u8 = 2;
 const SCROLL: u8 = 3;
 const BACK_OR_SCREEN_ON: u8 = 4;
 const SET_CLIPBOARD: u8 = 9;
-const ROTATE: u8 = 11;
 
 /// The device takes at most this much text at once as typed text.
 const TEXT_LIMIT: usize = 300;
@@ -61,7 +60,6 @@ pub enum Control {
         text: String,
     },
     Back,
-    Rotate,
 }
 
 impl Control {
@@ -113,7 +111,6 @@ impl Control {
             Control::Back => {
                 out.extend([BACK_OR_SCREEN_ON, 0, BACK_OR_SCREEN_ON, 1]);
             }
-            Control::Rotate => out.push(ROTATE),
         }
         out
     }
@@ -167,7 +164,6 @@ mod tests {
         let enter = Control::Key { down: true, code: 66, repeat: 5, meta: 0x41 }.to_bytes();
         assert_eq!(enter, [0, 0, 0, 0, 0, 66, 0, 0, 0, 5, 0, 0, 0, 0x41]);
         assert_eq!(Control::Text { text: "hi".into() }.to_bytes(), [1, 0, 0, 0, 2, b'h', b'i']);
-        assert_eq!(Control::Rotate.to_bytes(), [11]);
         assert_eq!(Control::Back.to_bytes(), [4, 0, 4, 1]);
     }
 

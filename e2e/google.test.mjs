@@ -96,7 +96,12 @@ test("a click on the live screen reaches the app, and its crash shows up", async
     { type: "pointerDown", button: 0 },
     { type: "pointerUp", button: 0 },
   ]);
-  await app.until(`document.querySelector(".toast-crash")`, 10);
+  try {
+    await app.until(`document.querySelector(".toast-crash")`, 10);
+  } catch (error) {
+    console.log(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; uiautomator dump /dev/tty"));
+    throw error;
+  }
   await says("DroidDock sample stopped");
   await app.click("Crashes");
   await says("The button was pressed");

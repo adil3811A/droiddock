@@ -25,6 +25,7 @@ use crate::mirror::{self, Mirror, Packet};
 use crate::mp4::Recorder;
 use crate::pairing::{self, PairingCode};
 use crate::repository::{android_name, Host, Package, Repository};
+use crate::rotation;
 use crate::sdk::Sdk;
 use crate::stats::{self, Sample, Stats};
 use crate::store::{Place, Settings, Store};
@@ -231,6 +232,9 @@ struct Watched {
     /// When its newest log line was written, by the device's own clock.
     last_log: String,
     recording: Option<mpsc::Sender<()>>,
+    /// Set while DroidDock has the screen on its side: whether it turned by
+    /// itself before.
+    turned: Option<bool>,
     location: Option<(Position, AbortHandle)>,
 }
 
@@ -926,6 +930,13 @@ impl Hub {
                 shutting_down |= self.stop_emulator(&device.id).await.is_ok();
             }
         }
+        let turned: Vec<(String, bool)> =
+            self.lock().watched.iter().filter_map(|(id, w)| Some((id.clone(), w.turned?))).collect();
+        for (id, by_itself) in turned.into_iter().filter(|(id, _)| !id.starts_with(AVD)) {
+            if let Ok(serial) = self.ready_serial(&id) {
+                timeout(Duration::from_secs(4), rotation::give_back(&self.adb(), &serial, by_itself)).await.ok();
+            }
+        }
         let phones: Vec<String> =
             self.lock().watched.iter().filter(|(_, w)| w.location.is_some()).map(|(id, _)| id.clone()).collect();
         for id in phones {
@@ -1157,6 +1168,14 @@ impl Hub {
         if !known {
             self.notify(NoticeKind::Problem, Some(id), title, mirror::INPUT_REFUSED.into());
         }
+    }
+
+    pub async fn rotate(&self, id: &str) -> Result<()> {
+        let serial = self.ready_serial(id)?;
+        let before = self.lock().watched.get(id).and_then(|w| w.turned);
+        let turned = rotation::turn(&self.adb(), &serial, before).await?;
+        self.lock().watched.entry(id.into()).or_default().turned = turned;
+        Ok(())
     }
 
     pub async fn screenshot(&self, id: &str) -> Result<PathBuf> {

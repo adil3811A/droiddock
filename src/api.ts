@@ -164,8 +164,7 @@ export type Control =
   | { type: "key"; down: boolean; code: number; repeat?: number; meta?: number }
   | { type: "text"; text: string }
   | { type: "paste"; text: string }
-  | { type: "back" }
-  | { type: "rotate" };
+  | { type: "back" };
 
 export const api = {
   listen: (handle: (event: HubEvent) => void) => listen<HubEvent>("hub", (e) => handle(e.payload)),
@@ -195,6 +194,7 @@ export const api = {
   },
   closeScreen: (screen: number) => invoke<void>("close_screen", { screen }),
   control: (screen: number, message: Control) => invoke<void>("control", { screen, message }),
+  rotate: (id: string) => invoke<void>("rotate", { id }),
   screenshot: (id: string) => invoke<void>("screenshot", { id }),
   record: (id: string, on: boolean) => invoke<void>("record", { id, on }),
   setLocation: (id: string, position: string, name: string) => invoke<void>("set_location", { id, position, name }),

@@ -138,6 +138,11 @@ fn control(screens: State<Screens>, screen: u32, message: Control) -> Result<()>
 }
 
 #[tauri::command]
+async fn rotate(hub: Hubs<'_>, id: String) -> Result<()> {
+    hub.rotate(&id).await
+}
+
+#[tauri::command]
 async fn screenshot(hub: Hubs<'_>, id: String) -> Result<()> {
     hub.screenshot(&id).await.map(|_| ())
 }
@@ -329,6 +334,7 @@ pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 
         open_screen,
         close_screen,
         control,
+        rotate,
         screenshot,
         record,
         set_location,

@@ -163,17 +163,6 @@ async fn from_download_to_shutting_down() {
     }
     assert_eq!(world.shell("ls /data/local/tmp | grep -c droiddock").await.trim(), "0", "nothing is left behind");
 
-    step("Turning it");
-    let screen = hub.mirror(&id, &Options::live(800, 30, Codec::H264)).await.unwrap();
-    let before = world.shell("dumpsys window displays | grep -m1 -o 'cur=[0-9x]*'").await;
-    screen.control().unwrap().send(&Control::Rotate).unwrap();
-    sleep(Duration::from_secs(3)).await;
-    let after = world.shell("dumpsys window displays | grep -m1 -o 'cur=[0-9x]*'").await;
-    println!("{} then {}", before.trim(), after.trim());
-    screen.control().unwrap().send(&Control::Rotate).unwrap();
-    sleep(Duration::from_secs(2)).await;
-    drop(screen);
-
     step("Memory, CPU and logs of the open app");
     world.shell("am start -W -a android.settings.SETTINGS").await;
     hub.show(Some(id.clone()));
@@ -296,20 +285,11 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
     world.says("Typed: Rice, 2 kg").await;
 
     step("Turning it");
-    // It may still be on its side from before, so both orders are fine.
-    for _ in 0..2 {
-        control.send(&Control::Rotate).unwrap();
-        let way = world
-            .event("the turn", 30, |e| match e {
-                Event::Logs { lines, .. } => {
-                    lines.iter().find(|l| l.text.starts_with("Turned: ")).map(|l| l.text.clone())
-                }
-                _ => None,
-            })
-            .await;
-        println!("{way}");
-        sleep(Duration::from_secs(1)).await;
-    }
+    hub.rotate(&id).await.unwrap();
+    world.says("Turned: landscape").await;
+    sleep(Duration::from_secs(2)).await; // and it stays that way
+    hub.rotate(&id).await.unwrap();
+    world.says("Turned: portrait").await;
     world.shell("input keyevent 111").await; // closes the keyboard on the screen
     sleep(Duration::from_secs(2)).await;
 
