@@ -113,7 +113,7 @@ test("a click on the live screen reaches the app, and its crash shows up", async
   ]);
   try {
     await app.until(
-      `[...document.querySelectorAll(".toast-crash")].some((t) => t.innerText.includes("DroidDock sample stopped"))`,
+      `[...document.querySelectorAll(".toast")].some((t) => t.innerText.includes("DroidDock sample stopped"))`,
       10,
     );
   } catch (error) {
