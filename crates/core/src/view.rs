@@ -16,6 +16,13 @@ pub struct Item {
 pub async fn read(adb: &Adb, serial: &str) -> Result<Vec<Item>> {
     const FILE: &str = "/data/local/tmp/droiddock-view.xml";
     let command = format!("uiautomator dump {FILE} >/dev/null 2>&1; cat {FILE}; rm -f {FILE}");
+    // While a screen opens, Android has nothing to show for a moment.
+    for _ in 0..4 {
+        if let Ok(items) = parse(&adb.shell(serial, &command).await?.text()) {
+            return Ok(items);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    }
     parse(&adb.shell(serial, &command).await?.text())
 }
 
