@@ -9,7 +9,7 @@ use droiddock_core::adb::{quote, Adb, AdbDevice};
 use droiddock_core::avd::{Avd, AvdHome};
 use droiddock_core::control::Control;
 use droiddock_core::crash::{Crash, Detector, Kind};
-use droiddock_core::emulator::{start_and_leave, Console};
+use droiddock_core::emulator::{find_console, start_and_leave};
 use droiddock_core::error::{Context, Error, Result};
 use droiddock_core::hub::{screenshot, Places};
 use droiddock_core::info::{self, Info};
@@ -320,18 +320,22 @@ async fn devices(tools: &Tools, json: bool) -> Result<()> {
 async fn start(tools: &Tools, avd: &Avd) -> Result<()> {
     let state =
         |list: Vec<Found>| list.into_iter().find(|f| f.info.avd.as_deref() == Some(&avd.id)).map(|f| f.info.booted);
-    match state(tools.connected().await?) {
+    let mut left = match state(tools.connected().await?) {
         Some(true) => {
             println!("{} is already running", avd.name);
             return Ok(());
         }
-        Some(false) => {}
-        None => start_and_leave(&tools.sdk, avd)?,
-    }
+        Some(false) => None,
+        None if avd.is_in_use() => None,
+        None => Some(start_and_leave(&tools.sdk, avd)?),
+    };
     eprintln!("Starting {}...", avd.name);
     let until = Instant::now() + Duration::from_secs(300);
     while Instant::now() < until {
         tokio::time::sleep(Duration::from_secs(1)).await;
+        if let Some(why) = left.as_mut().and_then(|l| l.stopped()) {
+            return Err(why);
+        }
         if state(tools.connected().await.unwrap_or_default()) == Some(true) {
             println!("{} is running", avd.name);
             return Ok(());
@@ -341,16 +345,20 @@ async fn start(tools: &Tools, avd: &Avd) -> Result<()> {
 }
 
 async fn stop(tools: &Tools, avd: &Avd) -> Result<()> {
-    let found = tools.connected().await?.into_iter().find(|f| f.info.avd.as_deref() == Some(&avd.id));
-    let Some(found) = found else {
+    // Asked by its console, so that one that is still starting is found too.
+    let listed = tools.adb.devices().await?;
+    let Some(console) = find_console(listed.iter().filter_map(AdbDevice::console_port), avd).await else {
+        if avd.is_in_use() {
+            return Err(Error::new(format!("{} has only just started. Try again in a moment", avd.name)));
+        }
         println!("{} is already off", avd.name);
         return Ok(());
     };
-    let port = AdbDevice { serial: found.serial.clone(), state: String::new() }.console_port();
-    Console::open(port.context("That device is not an emulator")?).await?.kill().await?;
+    console.kill().await?;
     let until = Instant::now() + Duration::from_secs(60);
     while Instant::now() < until {
-        if !tools.adb.devices().await?.iter().any(|d| d.serial == found.serial) {
+        let listed = tools.adb.devices().await?;
+        if find_console(listed.iter().filter_map(AdbDevice::console_port), avd).await.is_none() && !avd.is_in_use() {
             println!("{} is off", avd.name);
             return Ok(());
         }

@@ -157,6 +157,45 @@ async fn one_phone_by_usb_and_wifi_is_one_line() {
 }
 
 #[tokio::test]
+async fn a_cable_on_a_wifi_phone_repeats_no_log_line_and_no_crash() {
+    let mut world = World::new().await;
+    world.adb.plug_in(FakeDevice::phone("192.168.1.5:4242", PHONE));
+    world.device(PHONE, |d| d.ready).await;
+    world.hub.show(Some(PHONE.into()));
+    world.hub.show_all_logs(PHONE, true);
+    sleep(Duration::from_millis(600)).await;
+    world.adb.log("192.168.1.5:4242", &log(50, 4321, "I", "Test", "before the cable"));
+    sleep(Duration::from_millis(600)).await;
+    // The same log is read by both connections.
+    world.adb.plug_in(FakeDevice { clock: "01-02 00:54:52".into(), ..FakeDevice::phone(SERIAL, PHONE) });
+    world.adb.log(SERIAL, &log(50, 4321, "I", "Test", "before the cable"));
+    world.device(PHONE, |d| d.status == Status::Usb).await;
+    sleep(Duration::from_millis(1200)).await;
+    for serial in ["192.168.1.5:4242", SERIAL] {
+        world.adb.log(serial, &log(55, 4321, "E", "AndroidRuntime", "FATAL EXCEPTION: main"));
+        world.adb.log(serial, &log(55, 4321, "E", "AndroidRuntime", "a.B: once"));
+    }
+    world.notification(NoticeKind::Crash).await;
+    sleep(Duration::from_millis(1200)).await;
+    let crashes = world.hub.state().notifications.iter().filter(|n| n.kind == NoticeKind::Crash).count();
+    assert_eq!(crashes, 1);
+    let mut events = world.hub.events();
+    world.hub.show_all_logs(PHONE, false);
+    world.hub.show_all_logs(PHONE, true);
+    let all = async {
+        loop {
+            if let Ok(Event::Logs { lines, restart: true, .. }) = events.recv().await {
+                return lines;
+            }
+        }
+    };
+    let lines = tokio::time::timeout(Duration::from_secs(3), all).await.unwrap();
+    for text in ["before the cable", "a.B: once"] {
+        assert_eq!(lines.iter().filter(|l| l.text == text).count(), 1, "{text}");
+    }
+}
+
+#[tokio::test]
 async fn phones_can_be_renamed_and_removed() {
     let world = World::with_phone().await;
     world.hub.rename_phone(PHONE, " Test phone ").unwrap();
@@ -576,6 +615,43 @@ async fn says_why_an_emulator_did_not_start() {
     assert_eq!(problem.title, "Test did not start");
     assert!(problem.text.contains("physical phone"), "{}", problem.text);
     world.device(&id, |d| d.status == Status::Off).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_emulator_that_is_only_starting_can_be_stopped() {
+    use std::os::unix::fs::PermissionsExt;
+    let world = World::new().await;
+    let sdk = world.dir.path().join("sdk");
+    let image = sdk.join("system-images/android-36/google_apis/x86_64");
+    std::fs::create_dir_all(&image).unwrap();
+    std::fs::write(image.join("source.properties"), "").unwrap();
+    std::fs::create_dir_all(sdk.join("emulator")).unwrap();
+    let (program, note) = (sdk.join("emulator/emulator"), world.dir.path().join("pid"));
+    std::fs::write(&program, format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 60\n", note.display())).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let id = world.hub.create_emulator(&new_avd("Test", IMAGE)).unwrap();
+    let is_alive = || {
+        let pid = std::fs::read_to_string(&note).unwrap_or_default();
+        std::process::Command::new("kill").args(["-0", pid.trim()]).status().is_ok_and(|s| s.success())
+    };
+
+    // By hand, while adb knows nothing of it yet.
+    world.hub.start_emulator(&id).unwrap();
+    world.device(&id, |d| d.status == Status::Starting).await;
+    sleep(Duration::from_millis(300)).await;
+    assert!(is_alive());
+    world.hub.stop_emulator(&id).await.unwrap();
+    world.device(&id, |d| d.status == Status::Off).await;
+    assert!(!is_alive());
+    assert!(world.hub.state().notifications.is_empty(), "this is no failure");
+
+    // By closing DroidDock.
+    world.hub.start_emulator(&id).unwrap();
+    sleep(Duration::from_millis(300)).await;
+    assert!(is_alive());
+    world.hub.close().await;
+    assert!(!is_alive());
 }
 
 #[tokio::test]

@@ -5,8 +5,9 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sha1::{Digest, Sha1};
 use sha2::Sha256;
@@ -35,6 +36,8 @@ pub struct Download<'a> {
 }
 
 const TRIES: u32 = 5;
+/// A connection that sends nothing for this long is gone.
+const SILENCE: Duration = Duration::from_secs(30);
 
 /// Downloads into `dir` and returns the checked file. A half-finished file
 /// from an earlier try is continued, not started again.
@@ -103,25 +106,47 @@ fn fetch(what: &Download, part: &Path, cancel: &Cancel, progress: &mut impl FnMu
         .truncate(!continues)
         .open(part)
         .context("The download could not be saved. Check that there is free disk space")?;
-    let mut body = response.into_body().into_reader();
-    let mut buffer = vec![0u8; 128 * 1024];
+    let parts = read_aside(response.into_body().into_reader());
+    let mut heard = Instant::now();
     progress(have);
     loop {
         if cancel.is_cancelled() {
             return Err(Error::new("The download was stopped. It continues from here next time"));
         }
-        let n = body.read(&mut buffer).context("The download was interrupted. Try again to continue it")?;
-        if n == 0 {
-            break;
-        }
-        file.write_all(&buffer[..n]).context("The download could not be saved. Check that there is free disk space")?;
-        have += n as u64;
+        let part = match parts.recv_timeout(Duration::from_millis(200)) {
+            Ok(part) => part.context("The download was interrupted. Try again to continue it")?,
+            Err(RecvTimeoutError::Timeout) if heard.elapsed() < SILENCE => continue,
+            Err(RecvTimeoutError::Timeout) => {
+                return Err(Error::new("The download stands still. Check your internet connection and try again"));
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
+        heard = Instant::now();
+        file.write_all(&part).context("The download could not be saved. Check that there is free disk space")?;
+        have += part.len() as u64;
         progress(have);
     }
     if what.size > 0 && have < what.size {
         return Err(Error::new("The download was interrupted. Try again to continue it"));
     }
     Ok(())
+}
+
+/// Reads on a thread of its own. A read from a dead connection can wait for
+/// ever, and the download still has to notice that, or be stopped.
+fn read_aside(mut body: impl Read + Send + 'static) -> Receiver<std::io::Result<Vec<u8>>> {
+    let (sender, parts) = sync_channel(4);
+    std::thread::spawn(move || {
+        let mut buffer = vec![0u8; 128 * 1024];
+        loop {
+            let part = body.read(&mut buffer).map(|n| buffer[..n].to_vec());
+            let last = !matches!(&part, Ok(p) if !p.is_empty());
+            if last && part.is_ok() || sender.send(part).is_err() || last {
+                return;
+            }
+        }
+    });
+    parts
 }
 
 fn matches_checksum(file: &Path, checksum: &str) -> Result<bool> {
@@ -236,5 +261,28 @@ mod tests {
         fs::write(dir.path().join("tool.zip"), b"done").unwrap();
         let what = Download { url: "http://127.0.0.1:1/tool.zip", size: 4, checksum: &sha(b"done") };
         assert!(download(&what, dir.path(), &Cancel::default(), |_| {}).is_ok());
+    }
+
+    #[test]
+    fn can_be_stopped_while_the_connection_is_silent() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/file.zip", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhalf").unwrap();
+            std::thread::sleep(Duration::from_secs(3)); // and then nothing
+        });
+        let (dir, cancel) = (tempfile::tempdir().unwrap(), Cancel::default());
+        let stop = cancel.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            stop.cancel();
+        });
+        let start = Instant::now();
+        let what = Download { url: &url, size: 100, checksum: "00000000" };
+        let error = download(&what, dir.path(), &cancel, |_| {}).unwrap_err();
+        assert!(error.to_string().contains("was stopped"), "{error}");
+        assert!(start.elapsed() < Duration::from_secs(2));
+        server.join().unwrap();
     }
 }

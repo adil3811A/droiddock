@@ -21,12 +21,25 @@ pub enum Package {
     Windows,
 }
 
+/// The AppImage that this program runs from. Another AppImage, such as an
+/// editor whose terminal started DroidDock, passes its own name on.
+pub fn own_appimage() -> Option<PathBuf> {
+    let image = PathBuf::from(std::env::var_os("APPIMAGE")?);
+    let (folder, program) = (PathBuf::from(std::env::var_os("APPDIR")?), std::env::current_exe().ok()?);
+    is_inside(&program, &folder).then_some(image)
+}
+
+fn is_inside(program: &Path, folder: &Path) -> bool {
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.into());
+    !folder.as_os_str().is_empty() && real(program).starts_with(real(folder))
+}
+
 impl Package {
     pub fn this() -> Self {
-        match std::env::var_os("APPIMAGE") {
+        match own_appimage() {
             _ if cfg!(target_os = "macos") => Package::Mac,
             _ if cfg!(windows) => Package::Windows,
-            Some(file) => Package::AppImage(file.into()),
+            Some(file) => Package::AppImage(file),
             None => Package::System,
         }
     }
@@ -215,6 +228,13 @@ mod tests {
         assert_eq!(read(&unchecked, "0.1.0", &Package::Mac, "x86_64").unwrap().unwrap().url, "");
         let bad = NewVersion { url: "https://example.com/a".into(), ..other };
         assert!(install(&bad, Path::new("/nowhere"), &Cancel::default(), |_| {}).is_err());
+    }
+
+    #[test]
+    fn another_appimage_is_not_taken_for_its_own() {
+        assert!(is_inside(Path::new("/tmp/.mount_Droid/usr/bin/droiddock"), Path::new("/tmp/.mount_Droid")));
+        assert!(!is_inside(Path::new("/usr/bin/droiddock"), Path::new("/tmp/.mount_Editor")));
+        assert!(!is_inside(Path::new("/usr/bin/droiddock"), Path::new("")));
     }
 
     #[test]

@@ -5,6 +5,7 @@ import { errorText, size } from "../format";
 import { dialog, download, state } from "../store";
 import { Button, DialogBox } from "../ui";
 import { DownloadBar, Terms } from "./download";
+import { ToolsFolder } from "./folder";
 
 const close = () => {
   dialog.value = null;
@@ -56,6 +57,12 @@ export function ToolsDialog() {
         <p class="red" role="alert">
           {problem}
         </p>
+      )}
+      {!busy && (
+        <details>
+          <summary>I have them already</summary>
+          <ToolsFolder now="" onDone={close} />
+        </details>
       )}
       <p class="hint">The emulator is a separate, larger download. DroidDock asks when you create your first one.</p>
       {!busy && (

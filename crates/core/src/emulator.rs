@@ -1,12 +1,13 @@
 //! Starts an emulator, and talks to a running one through its own local port.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::process::Child;
+use tokio::sync::oneshot;
 use tokio::time::timeout;
 
 use crate::avd::Avd;
@@ -28,14 +29,34 @@ pub struct Running {
     output: tokio::task::JoinHandle<Vec<String>>,
 }
 
-/// Starts an emulator that stays on after this program ends. The terminal
-/// command uses this.
-pub fn start_and_leave(sdk: &Sdk, avd: &Avd) -> Result<()> {
+/// An emulator that stays on after this program ends. The terminal command
+/// uses this.
+pub struct Left {
+    child: Child,
+    output: PathBuf,
+}
+
+pub fn start_and_leave(sdk: &Sdk, avd: &Avd) -> Result<Left> {
+    const FAILED: &str = "The emulator could not be started";
     let mut command = prepare(sdk, avd)?;
     #[cfg(unix)]
     command.process_group(0); // Ctrl+C in the terminal does not reach it
-    command.stdout(Stdio::null()).stderr(Stdio::null()).spawn().context("The emulator could not be started")?;
-    Ok(())
+                              // A file, because nobody is left to read a pipe later.
+    let output = avd.dir.join("droiddock-output.txt");
+    let file = std::fs::File::create(&output).context(FAILED)?;
+    let copy = file.try_clone().context(FAILED)?;
+    let child = command.stdout(file).stderr(copy).spawn().context(FAILED)?;
+    Ok(Left { child, output })
+}
+
+impl Left {
+    /// Why it stopped, if it did.
+    pub fn stopped(&mut self) -> Option<Error> {
+        self.child.try_wait().ok()??;
+        let text = std::fs::read(&self.output).unwrap_or_default();
+        let lines: Vec<String> = String::from_utf8_lossy(&text).lines().map(|l| l.trim().to_string()).collect();
+        Some(explain_failure(&lines[lines.len().saturating_sub(60)..]))
+    }
 }
 
 fn prepare(sdk: &Sdk, avd: &Avd) -> Result<tokio::process::Command> {
@@ -48,7 +69,7 @@ fn prepare(sdk: &Sdk, avd: &Avd) -> Result<tokio::process::Command> {
     }
     let mut command = crate::process::command(&program);
     command.args(arguments(avd)).env("ANDROID_HOME", &sdk.root).env("ANDROID_SDK_ROOT", &sdk.root);
-    command.env("ANDROID_AVD_HOME", avd.dir.parent().unwrap_or(Path::new(".")));
+    command.env("ANDROID_AVD_HOME", &avd.home);
     Ok(command)
 }
 
@@ -71,14 +92,42 @@ impl Running {
     }
 
     /// Waits until the emulator program ends. Gives a reason if it failed.
-    pub async fn wait(mut self) -> Option<Error> {
-        let status = self.child.wait().await;
+    /// Ends it at once when told to, which is only for one that is starting.
+    pub async fn wait(mut self, end: oneshot::Receiver<()>) -> Option<Error> {
+        let status = tokio::select! {
+            status = self.child.wait() => status,
+            Ok(()) = end => {
+                end_process(&mut self.child).await;
+                return None;
+            }
+        };
         let lines = timeout(Duration::from_secs(2), self.output).await.ok().and_then(|r| r.ok()).unwrap_or_default();
         match status {
             Ok(s) if s.success() => None,
             _ => Some(explain_failure(&lines)),
         }
     }
+}
+
+async fn end_process(child: &mut Child) {
+    // On Windows the program that was started has a child that does the work.
+    if let (true, Some(id)) = (cfg!(windows), child.id()) {
+        crate::process::command("taskkill").args(["/T", "/F", "/PID", &id.to_string()]).status().await.ok();
+    }
+    child.kill().await.ok();
+}
+
+/// The console of a running emulator, found by asking each one for its name.
+/// This works before Android itself answers.
+pub async fn find_console(ports: impl IntoIterator<Item = u16>, avd: &Avd) -> Option<Console> {
+    for port in ports {
+        let Ok(mut console) = Console::open(port).await else { continue };
+        let name = console.run("avd name").await.unwrap_or_default();
+        if name.lines().any(|l| l.trim() == avd.id) {
+            return Some(console);
+        }
+    }
+    None
 }
 
 async fn last_lines(mut reader: impl AsyncBufReadExt + Unpin) -> Vec<String> {
@@ -213,6 +262,7 @@ mod tests {
             quick_start,
             dir: "/tmp/Test.avd".into(),
             image_dir: String::new(),
+            home: "/tmp".into(),
         }
     }
 

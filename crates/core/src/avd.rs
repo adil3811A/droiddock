@@ -53,6 +53,8 @@ pub struct Avd {
     pub dir: PathBuf,
     /// The system image it needs, relative to the Android tools folder.
     pub image_dir: String,
+    /// The folder that lists it. Its own files can be somewhere else.
+    pub home: PathBuf,
 }
 
 impl Avd {
@@ -60,10 +62,34 @@ impl Avd {
         self.api.map(android_name).unwrap_or_else(|| "?".into())
     }
 
+    /// True while an emulator program uses its files, also one that somebody
+    /// else started or that is only just starting.
+    pub fn is_in_use(&self) -> bool {
+        is_in_use(&self.dir)
+    }
+
     /// Disk space that the saved state takes.
     pub fn saved_state_size(&self) -> u64 {
         folder_size(&self.dir.join("snapshots"))
     }
+}
+
+/// Whether an emulator program uses this folder right now, whoever started
+/// it. It notes its process number there. Windows needs no check, because it
+/// refuses to change files that are in use.
+fn is_in_use(dir: &Path) -> bool {
+    if cfg!(windows) {
+        return false;
+    }
+    let lock = dir.join("hardware-qemu.ini.lock");
+    let Ok(text) = fs::read_to_string(&lock).or_else(|_| fs::read_to_string(lock.join("pid"))) else { return false };
+    let Ok(pid) = text.trim().trim_matches('\0').parse::<u32>() else { return false };
+    // The number may belong to something else by now.
+    let asked = std::process::Command::new("ps").args(["-o", "command=", "-p", &pid.to_string()]).output();
+    asked.is_ok_and(|o| {
+        let program = String::from_utf8_lossy(&o.stdout).to_lowercase();
+        program.contains("qemu") || program.contains("emulator")
+    })
 }
 
 /// The folder with all emulators of this user.
@@ -115,6 +141,7 @@ impl AvdHome {
             quick_start: config.get("fastboot.forceColdBoot").map(String::as_str) != Some("yes"),
             dir,
             image_dir,
+            home: self.0.clone(),
         })
     }
 
@@ -405,5 +432,22 @@ mod tests {
         let avd = home.get("Pixel_8").unwrap();
         assert_eq!((avd.name.as_str(), avd.model.as_str(), avd.android().as_str()), ("Pixel 8", "Pixel 8", "14"));
         assert!(avd.quick_start, "other tools use quick start unless told otherwise");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn notices_an_emulator_that_somebody_else_started() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!is_in_use(dir.path()));
+        let lock = dir.path().join("hardware-qemu.ini.lock");
+        // A process that is no emulator, as when the number is used again.
+        fs::write(&lock, std::process::id().to_string()).unwrap();
+        assert!(!is_in_use(dir.path()));
+        let mut qemu = std::process::Command::new("sh").args(["-c", "sleep 5; : qemu-system-x86_64"]).spawn().unwrap();
+        fs::write(&lock, qemu.id().to_string()).unwrap();
+        assert!(is_in_use(dir.path()));
+        qemu.kill().unwrap();
+        qemu.wait().unwrap();
+        assert!(!is_in_use(dir.path()));
     }
 }

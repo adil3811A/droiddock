@@ -296,10 +296,20 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
     world.says("Typed: Rice, 2 kg").await;
 
     step("Turning it");
-    control.send(&Control::Rotate).unwrap();
-    world.says("Turned: landscape").await;
-    control.send(&Control::Rotate).unwrap();
-    world.says("Turned: portrait").await;
+    // It may still be on its side from before, so both orders are fine.
+    for _ in 0..2 {
+        control.send(&Control::Rotate).unwrap();
+        let way = world
+            .event("the turn", 30, |e| match e {
+                Event::Logs { lines, .. } => {
+                    lines.iter().find(|l| l.text.starts_with("Turned: ")).map(|l| l.text.clone())
+                }
+                _ => None,
+            })
+            .await;
+        println!("{way}");
+        sleep(Duration::from_secs(1)).await;
+    }
     world.shell("input keyevent 111").await; // closes the keyboard on the screen
     sleep(Duration::from_secs(2)).await;
 

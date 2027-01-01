@@ -206,6 +206,7 @@ export const api = {
   setFrameRate: (rate: FrameRate) => invoke<void>("set_frame_rate", { rate }),
   copy: (text: string) => invoke<void>("copy", { text }),
   videoHelp: () => invoke<string>("video_help"),
+  chooseToolsFolder: (folder: string) => invoke<void>("choose_tools_folder", { folder }),
   usbCommand: () => invoke<string>("usb_command"),
   allowUsb: () => invoke<void>("allow_usb"),
   paste: () => invoke<string>("paste"),

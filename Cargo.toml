@@ -12,7 +12,7 @@ publish = false
 droiddock-core = { path = "crates/core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "process", "macros", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "process", "macros", "fs", "signal"] }
 
 # Small and quick to start matters more here than the last bit of speed.
 [profile.release]

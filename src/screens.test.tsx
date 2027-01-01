@@ -182,6 +182,20 @@ test("the Android tools are downloaded only after showing the size and a yes", a
   await waitFor(() => expect(dialog.value).toBeNull());
 });
 
+test("Android tools in an unusual place can be used instead of a download", async () => {
+  answer("offer", { packages: ["platform-tools"], size: 9_400_000, terms: "" });
+  const choose = vi.spyOn(api, "chooseToolsFolder").mockRejectedValueOnce("There are no Android tools in that folder");
+  dialog.value = { name: "tools" };
+  render(<Dialogs />);
+  fireEvent.input(await screen.findByLabelText("Folder with the Android tools"), { target: { value: "/data/sdk" } });
+  fireEvent.click(button("Use it"));
+  expect((await screen.findByRole("alert")).textContent).toContain("no Android tools");
+  choose.mockResolvedValueOnce(undefined);
+  fireEvent.click(button("Use it"));
+  await waitFor(() => expect(dialog.value).toBeNull());
+  expect(choose).toHaveBeenLastCalledWith("/data/sdk");
+});
+
 test("a failed download says why and can be tried again", async () => {
   answer("offer", { packages: ["platform-tools"], size: 9_400_000, terms: "" });
   vi.spyOn(api, "install").mockRejectedValue("The internet connection was lost. Try again to go on from there");

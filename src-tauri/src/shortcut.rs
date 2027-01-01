@@ -42,7 +42,7 @@ pub fn add() -> Result<Shortcut> {
 
 /// The file that started DroidDock. For an AppImage that is the image itself.
 fn program() -> Option<PathBuf> {
-    std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok())
+    droiddock_core::update::own_appimage().or_else(|| std::env::current_exe().ok())
 }
 
 fn place() -> PathBuf {
@@ -56,7 +56,7 @@ fn place() -> PathBuf {
     }
 }
 
-fn script(program: &Path) -> String {
+pub fn script(program: &Path) -> String {
     let program = program.display();
     if cfg!(windows) {
         // `start /wait /b` makes the terminal wait for the answer.

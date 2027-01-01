@@ -244,12 +244,14 @@ fn with_clipboard<T>(
     work(clipboard.as_mut().expect("just opened")).context("The clipboard could not be used")
 }
 
-#[tauri::command]
+// The page itself may have to hand over the text, so the window's own thread
+// must stay free for these two.
+#[tauri::command(async)]
 fn copy(text: String) -> Result<()> {
     with_clipboard(|c| c.set_text(text))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn paste() -> Result<String> {
     with_clipboard(|c| c.get_text())
 }
@@ -262,6 +264,11 @@ fn terminal_command() -> shortcut::Shortcut {
 #[tauri::command]
 fn add_terminal_command() -> Result<shortcut::Shortcut> {
     shortcut::add()
+}
+
+#[tauri::command]
+fn choose_tools_folder(hub: Hubs, folder: String) -> Result<()> {
+    hub.choose_tools_folder(&folder)
 }
 
 #[tauri::command]
@@ -336,6 +343,7 @@ pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 
         terminal_command,
         add_terminal_command,
         usb_command,
+        choose_tools_folder,
         allow_usb,
         video_help,
         version,

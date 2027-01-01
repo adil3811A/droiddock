@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::{sleep, timeout, Instant};
 
 use crate::adb::Adb;
@@ -115,7 +115,11 @@ pub struct Mirror {
     video: BufReader<TcpStream>,
     control: Option<ControlSender>,
     server: tokio::task::JoinHandle<()>,
+    /// Tells if the phone refuses clicks and keys.
+    pub input_refused: Option<oneshot::Receiver<()>>,
 }
+
+pub const INPUT_REFUSED: &str = "In the phone's Developer options, switch on \"USB debugging (Security settings)\". Xiaomi, Redmi and POCO phones need it for clicks and typing";
 
 /// Sends clicks and keys. Cheap to copy, and keeps them in order.
 #[derive(Debug, Clone)]
@@ -135,12 +139,13 @@ impl Mirror {
         let command = format!("CLASSPATH={path} app_process / com.genymobile.scrcpy.Server {}", options.arguments(id));
         let output = adb.exec(serial, &command).await?;
         let said = Arc::new(Mutex::new(VecDeque::new()));
-        let server = tokio::spawn(read_output(output, said.clone()));
+        let (refused, input_refused) = oneshot::channel();
+        let server = tokio::spawn(read_output(output, said.clone(), refused));
         let started = Self::connect(adb, serial, id, options, &server).await;
         // The running server keeps its own copy, so nothing is left behind.
         adb.shell(serial, &format!("rm -f {path}")).await.ok();
         match started {
-            Ok((video, control)) => Ok(Mirror { video, control, server }),
+            Ok((video, control)) => Ok(Mirror { video, control, server, input_refused: Some(input_refused) }),
             Err(e) => {
                 sleep(Duration::from_millis(100)).await;
                 server.abort();
@@ -245,9 +250,13 @@ fn start_control(stream: TcpStream) -> ControlSender {
     ControlSender(sender)
 }
 
-async fn read_output(stream: TcpStream, said: Arc<Mutex<VecDeque<String>>>) {
+async fn read_output(stream: TcpStream, said: Arc<Mutex<VecDeque<String>>>, refused: oneshot::Sender<()>) {
     let mut lines = BufReader::new(stream).lines();
+    let mut refused = Some(refused);
     while let Ok(Some(line)) = lines.next_line().await {
+        if line.contains("INJECT_EVENTS") {
+            refused.take().map(|r| r.send(()));
+        }
         let mut said = said.lock().unwrap();
         if said.len() == 30 {
             said.pop_front();

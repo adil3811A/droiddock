@@ -47,7 +47,11 @@ if (plays && process.platform === "linux") {
   comesBack = count() === "0" && pages() !== before && !ended;
   console.log(comesBack ? "The page came back after a crash" : "The page did not come back after a crash");
 }
-app.kill();
+// Asked to end, it does so by itself: that is where emulators are shut down.
+app.kill("SIGTERM");
+for (let i = 0; i < 10 && !ended; i += 1) await sleep(500);
+if (!ended) app.kill("SIGKILL");
+console.log(ended ? "It ended when asked to" : "It did not end when asked to");
 phone.kill();
 console.log(plays ? "The phone's screen played for 10 seconds" : `It did not play. Open screens: "${count()}"`);
-process.exit(plays && comesBack ? 0 : 1);
+process.exit(plays && comesBack && ended ? 0 : 1);

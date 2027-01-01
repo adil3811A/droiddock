@@ -1426,3 +1426,16 @@ progress::-webkit-progress-value {
     }
   }
 }
+
+.tools-folder {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: end;
+  margin-top: 12px;
+}
+
+.tools-folder > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, type TerminalCommand } from "../api";
 import { attempt, dialog, state } from "../store";
 import { Button, Choice, DialogBox } from "../ui";
+import { ToolsFolder } from "./folder";
 
 const close = () => {
   dialog.value = null;
@@ -12,6 +13,7 @@ export function SettingsDialog() {
   useEffect(() => {
     api.terminalCommand().then(setCommand, () => {});
   }, []);
+  const [choosing, setChoosing] = useState(false);
   const [version, setVersion] = useState("");
   useEffect(() => {
     api.version().then(setVersion, () => {});
@@ -76,7 +78,11 @@ export function SettingsDialog() {
           <strong>Android tools</strong>
           <p class="hint">{now.hasTools ? now.toolsFolder : "Not on this computer yet"}</p>
         </div>
-        {!now.hasTools && (
+        {now.hasTools ? (
+          <Button aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+            Change
+          </Button>
+        ) : (
           <Button
             onClick={() => {
               dialog.value = { name: "tools" };
@@ -86,6 +92,7 @@ export function SettingsDialog() {
           </Button>
         )}
       </div>
+      {choosing && <ToolsFolder now={now.toolsFolder} onDone={() => setChoosing(false)} />}
       <div class="setting">
         <div>
           <strong>{`DroidDock ${version}`}</strong>

@@ -182,6 +182,12 @@ impl Adb {
         if out.code != 0 {
             let reason = String::from_utf8_lossy(&out.stderr).trim().to_string();
             let reason = if reason.is_empty() { out.text().trim().to_string() } else { reason };
+            if reason.contains("INJECT_EVENTS") {
+                return Err(Error::new(format!(
+                    "The phone does not take clicks yet. {}",
+                    crate::mirror::INPUT_REFUSED
+                )));
+            }
             return Err(Error::new(format!("The device refused: {reason}")));
         }
         Ok(out.text())

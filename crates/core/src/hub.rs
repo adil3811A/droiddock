@@ -8,7 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::sync::{broadcast, mpsc, Notify};
+use tokio::sync::{broadcast, mpsc, oneshot, Notify};
 use tokio::task::AbortHandle;
 use tokio::time::{interval, sleep, timeout, MissedTickBehavior};
 
@@ -16,7 +16,7 @@ use crate::adb::{Adb, AdbDevice};
 use crate::avd::{Avd, AvdHome, NewAvd};
 use crate::crash::{self, Detector};
 use crate::download::Cancel;
-use crate::emulator::{Console, Running};
+use crate::emulator::{find_console, Console, Running};
 use crate::error::{Context, Error, Result};
 use crate::info::{self, Info};
 use crate::location::{self, Position};
@@ -228,6 +228,8 @@ struct Watched {
     pinned: Option<String>,
     sample: Option<Sample>,
     names: HashMap<String, String>,
+    /// When its newest log line was written, by the device's own clock.
+    last_log: String,
     recording: Option<mpsc::Sender<()>>,
     location: Option<(Position, AbortHandle)>,
 }
@@ -245,7 +247,7 @@ struct Inner {
     starting: HashSet<String>,
     stopping: HashSet<String>,
     /// Emulators whose program DroidDock started and which still runs.
-    started: HashSet<String>,
+    started: HashMap<String, Option<oneshot::Sender<()>>>,
     connecting: HashSet<String>,
     notifications: Vec<Notification>,
     next_notification: u64,
@@ -285,7 +287,7 @@ impl Hub {
             watched: HashMap::new(),
             starting: HashSet::new(),
             stopping: HashSet::new(),
-            started: HashSet::new(),
+            started: HashMap::new(),
             connecting: HashSet::new(),
             notifications: vec![],
             next_notification: 1,
@@ -432,15 +434,27 @@ impl Hub {
         if left && self.lock().watched.get(&id).is_none_or(|w| w.location.is_none()) {
             self.give_real_location_back(&id, &serial, info.api).await.ok();
         }
-        // By USB and by Wi-Fi at once, one of the two does the watching.
-        while self.serial(&id).is_ok_and(|s| s != serial) {
-            sleep(Duration::from_secs(1)).await;
-        }
         let names = self.clone();
         let names_for = (serial.clone(), id.clone());
         let names = tokio::spawn(async move { names.learn_names(names_for.0, names_for.1).await });
         let _stop_with_me = StopOnDrop(names.abort_handle());
-        self.read_logs(&adb, &serial, &id).await;
+        // By USB and by Wi-Fi at once, one of the two does the watching. That
+        // changes when the cable is plugged in or out.
+        let is_best = || self.serial(&id).is_ok_and(|s| s == serial);
+        loop {
+            while !is_best() {
+                sleep(Duration::from_millis(500)).await;
+            }
+            let replaced = async {
+                while is_best() {
+                    sleep(Duration::from_millis(500)).await;
+                }
+            };
+            tokio::select! {
+                () = self.read_logs(&adb, &serial, &id) => {}
+                () = replaced => {}
+            }
+        }
     }
 
     fn set_info(&self, serial: &str, info: Info) {
@@ -529,6 +543,10 @@ impl Hub {
         };
         let mut detector = Detector::default();
         let mut from = "300".to_string();
+        // After a short break some lines are here already. A clock that was
+        // set back makes the last one useless.
+        let last = self.lock().watched.get(id).map(|w| w.last_log.clone()).unwrap_or_default();
+        let mut known_until = Some(last).filter(|l| !l.is_empty() && *l <= since);
         loop {
             if let Ok(stream) = adb.exec(serial, &format!("logcat -b main,system,crash -v threadtime -T {from}")).await
             {
@@ -548,6 +566,10 @@ impl Hub {
                                     self.report_crash(adb, serial, id, crash).await;
                                 }
                             }
+                            if known_until.as_ref().is_some_and(|k| line.stamp <= *k) {
+                                continue;
+                            }
+                            known_until = None;
                             self.add_log(id, line);
                         }
                         Ok(_) => break,
@@ -571,6 +593,7 @@ impl Hub {
         let mut inner = self.lock();
         let shown = inner.shown.as_deref() == Some(id);
         let watched = inner.watched.entry(id.into()).or_default();
+        watched.last_log.clone_from(&line.stamp);
         let (line, from_app) = watched.logs.add(line);
         if shown && !watched.restart && (from_app || watched.everything) {
             watched.pending.push(line);
@@ -762,20 +785,24 @@ impl Hub {
 
     pub fn start_emulator(&self, id: &str) -> Result<()> {
         let avd = self.avd(id)?;
-        let running = {
+        let (running, ended) = {
             let mut inner = self.lock();
             if inner.starting.contains(id) || inner.links.iter().any(|(s, l)| device_id(&l.info, s) == id) {
                 return Ok(());
             }
+            if avd.is_in_use() {
+                return Err(Error::new(format!("{} is already running, and not ready yet. Wait a moment", avd.name)));
+            }
             let running = Running::start(&inner.sdk, &avd)?;
+            let (end, ended) = oneshot::channel();
             inner.starting.insert(id.into());
-            inner.started.insert(id.into());
-            running
+            inner.started.insert(id.into(), Some(end));
+            (running, ended)
         };
         let hub = self.clone();
         let id = id.to_string();
         tokio::spawn(async move {
-            let problem = running.wait().await;
+            let problem = running.wait(ended).await;
             let was_starting = {
                 let mut inner = hub.lock();
                 inner.started.remove(&id);
@@ -792,18 +819,37 @@ impl Hub {
     }
 
     pub async fn stop_emulator(&self, id: &str) -> Result<()> {
-        let port = self.console_port(id)?;
+        let avd = self.avd(id)?;
         self.lock().stopping.insert(id.into());
         self.publish();
-        let result = match Console::open(port).await {
-            Ok(console) => console.kill().await,
-            Err(e) => Err(e),
-        };
+        let result = self.shut_down(id, &avd).await;
         if result.is_err() {
             self.lock().stopping.remove(id);
             self.publish();
         }
         result
+    }
+
+    async fn shut_down(&self, id: &str, avd: &Avd) -> Result<()> {
+        let console = match self.console_port(id) {
+            Ok(port) => Console::open(port).await.ok(),
+            // Android does not answer yet, but the emulator itself may.
+            Err(_) => {
+                let ports: Vec<u16> = self.lock().listed.iter().filter_map(AdbDevice::console_port).collect();
+                find_console(ports, avd).await
+            }
+        };
+        if let Some(console) = console {
+            return console.kill().await;
+        }
+        // It has only just started, so there is nothing to save yet.
+        match self.lock().started.get_mut(id).and_then(Option::take) {
+            Some(end) => {
+                end.send(()).ok();
+                Ok(())
+            }
+            None => Err(Error::new(format!("{} is not answering yet. Try again in a moment", avd.name))),
+        }
     }
 
     fn console_port(&self, id: &str) -> Result<u16> {
@@ -821,8 +867,9 @@ impl Hub {
         let is_on = || {
             let inner = self.lock();
             inner.starting.contains(id)
-                || inner.started.contains(id)
+                || inner.started.contains_key(id)
                 || inner.links.iter().any(|(s, l)| device_id(&l.info, s) == id)
+                || avd.is_in_use()
         };
         if is_on() {
             self.stop_emulator(id).await?;
@@ -873,9 +920,10 @@ impl Hub {
             let stopped: Vec<_> = inner.watched.values_mut().filter_map(|w| w.recording.take()).collect();
             !stopped.is_empty()
         };
+        let mut shutting_down = false;
         for device in self.state().devices.into_iter().filter(|d| d.kind == DeviceKind::Emulator) {
-            if matches!(device.status, Status::Running | Status::Starting) {
-                self.stop_emulator(&device.id).await.ok();
+            if matches!(device.status, Status::Running | Status::Starting | Status::Stopping) {
+                shutting_down |= self.stop_emulator(&device.id).await.is_ok();
             }
         }
         let phones: Vec<String> =
@@ -888,7 +936,7 @@ impl Hub {
         }
         // Saving the state for a quick start can take a while.
         timeout(Duration::from_secs(20), async {
-            while self.has_running_emulator() {
+            while shutting_down && self.has_running_emulator() {
                 sleep(Duration::from_millis(100)).await;
             }
         })
@@ -1090,7 +1138,25 @@ impl Hub {
 
     pub async fn mirror(&self, id: &str, options: &mirror::Options) -> Result<Mirror> {
         let serial = self.ready_serial(id)?;
-        Mirror::start(&self.adb(), &serial, options).await
+        let mut mirror = Mirror::start(&self.adb(), &serial, options).await?;
+        if let Some(refused) = mirror.input_refused.take() {
+            let (hub, id) = (self.clone(), id.to_string());
+            tokio::spawn(async move {
+                if refused.await.is_ok() {
+                    hub.say_that_input_is_refused(&id);
+                }
+            });
+        }
+        Ok(mirror)
+    }
+
+    fn say_that_input_is_refused(&self, id: &str) {
+        let name = self.lock().store.phone(id).map_or("The phone".to_string(), |p| p.name.clone());
+        let title = format!("{name} does not take clicks yet");
+        let known = self.lock().notifications.iter().any(|n| n.title == title && n.at + 60_000 > now());
+        if !known {
+            self.notify(NoticeKind::Problem, Some(id), title, mirror::INPUT_REFUSED.into());
+        }
     }
 
     pub async fn screenshot(&self, id: &str) -> Result<PathBuf> {
@@ -1311,17 +1377,40 @@ impl Hub {
             Ok(())
         });
         let result = work.await.context("The download stopped").and_then(|r| r);
+        self.lock().download = None;
+        self.use_new_tools();
+        result
+    }
+
+    fn use_new_tools(&self) {
         {
             let mut inner = self.lock();
-            inner.download = None;
-            inner.adb = match inner.adb.program() {
-                Some(_) => inner.adb.clone(),
-                None => Adb::new(inner.sdk.adb()),
-            };
+            if inner.adb.program().is_none() {
+                inner.adb = Adb::new(inner.sdk.adb());
+            }
         }
         self.retry.notify_one();
         self.publish();
-        result
+    }
+
+    /// Uses Android tools that are in a folder of the user's own choice.
+    pub fn choose_tools_folder(&self, folder: &str) -> Result<()> {
+        let folder = folder.trim().trim_matches(['"', '\'']);
+        let path = match (folder.strip_prefix("~/"), dirs::home_dir()) {
+            (Some(rest), Some(home)) => home.join(rest),
+            _ => PathBuf::from(folder),
+        };
+        let sdk = Sdk::at(&path).context(
+            "There are no Android tools in that folder. Choose the one that holds the folder platform-tools or emulator",
+        )?;
+        {
+            let mut inner = self.lock();
+            inner.store.saved.settings.tools_folder = Some(path);
+            inner.store.save()?;
+            inner.sdk = sdk;
+        }
+        self.use_new_tools();
+        Ok(())
     }
 
     /// Looks for a newer DroidDock. Nothing is downloaded yet.
