@@ -1,7 +1,7 @@
 // Opens the real app against a pretend phone and lets a script use it.
 // Needs Linux with WebKitWebDriver. Used by the screenshots and app tests.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -40,11 +40,11 @@ export async function open({
     return child;
   };
   if (fake) {
-    start(join(root, "target/debug/droiddock-fake-device"), [
-      adbPort,
-      ...(video ? [video, size, fps] : []),
-      ...(still ? ["still"] : []),
-    ]);
+    start(
+      join(root, "target/debug/droiddock-fake-device"),
+      [adbPort, ...(video ? [video, size, fps] : []), ...(still ? ["still"] : [])],
+      { FAKE_STREAMS_FILE: join(home, "streams") },
+    );
     await sleep(300);
   }
   start("WebKitWebDriver", [`--port=${driverPort}`], {
@@ -92,6 +92,14 @@ export async function open({
       await app.until(`!!(${found})`);
       await run(`${found}.click()`);
       await sleep(150);
+    },
+    /** How many screens the pretend devices are sending right now. */
+    async streams(wanted) {
+      const file = join(home, "streams");
+      for (const end = Date.now() + 15000; Date.now() < end; await sleep(200)) {
+        if (existsSync(file) && readFileSync(file, "utf8") === String(wanted)) return true;
+      }
+      return false;
     },
     async picture(file) {
       const data = await call("GET", `${at}/screenshot`);

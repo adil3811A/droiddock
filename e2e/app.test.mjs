@@ -103,6 +103,15 @@ test("sets a location and gives the real one back", async () => {
   await app.until(`!document.querySelector(".control.on")`);
 });
 
+test("only the tab on display streams its screen", async () => {
+  assert.ok(await app.streams(1), "the open phone");
+  await app.click("Test phone 15");
+  await app.until(`!document.querySelector(".phone-note")`, 30);
+  assert.ok(await app.streams(1), "the emulator instead of the phone");
+  await app.click("Devices");
+  assert.ok(await app.streams(0), "none on the start screen");
+});
+
 test("switches to dark at once and keeps it", async () => {
   await app.click("Settings");
   await app.click("Dark");

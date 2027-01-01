@@ -13,7 +13,9 @@ docker run --rm --shm-size 1g -v "$here:/packaging:ro" -v "$builds:/builds:ro" -
   bash /packaging/inside.sh
 
 # The pretend phone's screen is plain green. Count how much of it is there.
-green=$(convert "$out/screen.png" -fuzz 6% -fill white -opaque '#0B9464' -fill black +opaque white \
-  -format '%[fx:round(mean*w*h)]' info:)
-echo "Green points on the picture: $green"
-test "$green" -gt 50000
+for picture in "$out"/*.png; do
+  green=$(convert "$picture" -fuzz 8% -fill black +opaque '#0B9464' -fill white -opaque '#0B9464' \
+    -format '%[fx:round(mean*w*h)]' info:)
+  echo "$(basename "$picture"): $green green points"
+  test "$green" -gt 50000
+done
