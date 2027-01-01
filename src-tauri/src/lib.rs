@@ -11,10 +11,11 @@ use tauri::{Emitter, Manager, WindowEvent};
 pub fn run() {
     // WebKit on Linux can show an empty window with Nvidia's driver. Without a
     // graphics card, drawing plainly takes a quarter of the processor time and
-    // half the memory that WebKit's own way does.
+    // half the memory. Switching off its DMABUF renderer instead would be
+    // lighter still, but then newer WebKits crash when they play video.
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && (has_nvidia() || !has_graphics_card()) {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    if std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() && (has_nvidia() || !has_graphics_card()) {
+        std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
     }
 
     let hub = Hub::new(Places::usual());

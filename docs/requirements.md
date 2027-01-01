@@ -61,10 +61,10 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 | Requirement | Target | Measured here |
 | --- | --- | --- |
 | Download size | Under 30 MB | 3 to 7 MB. Each build fails if a file is larger than 30 MB |
-| Start time | Within 2 seconds | 0.3 seconds the first time, 0.25 after that |
-| Memory, with one phone on screen | Under 250 MB | 249 MB, with the system's web view counted in. Right at the limit |
-| Processor use when nothing is happening | Under 2% | 0.4% of one core |
-| From a click to the screen reacting, by USB | Under 150 ms | 34 ms in the middle of 30 clicks and 69 ms at most, without the phone's own time and the cable |
+| Start time | Within 2 seconds | 0.5 seconds the first time, 0.3 after that |
+| Memory, with one phone on screen | Under 250 MB | **About 270 MB, so 20 MB over.** The system's web view is counted in, and also the software graphics that only a computer without a graphics card loads |
+| Processor use when nothing is happening | Under 2% | 0.5% of one core |
+| From a click to the screen reacting, by USB | Under 150 ms | 35 ms in the middle of 30 clicks and 80 ms at most, without the phone's own time and the cable |
 | Smoothness | 60 frames on a strong laptop, 30 on a weak one | The choice is tested in `pace.test.ts`. Not measured on a laptop |
 | Memory and CPU figures | Every 1 to 2 seconds | Every 1.5 seconds |
 | From a crash to its notification | Within 2 seconds | About 0.5 seconds on a real emulator |
