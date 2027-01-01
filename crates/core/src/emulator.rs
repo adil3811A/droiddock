@@ -70,11 +70,6 @@ fn prepare(sdk: &Sdk, avd: &Avd) -> Result<tokio::process::Command> {
     let mut command = crate::process::command(&program);
     command.args(arguments(avd)).env("ANDROID_HOME", &sdk.root).env("ANDROID_SDK_ROOT", &sdk.root);
     command.env("ANDROID_AVD_HOME", &avd.home);
-    // DroidDock's own window does without 3D graphics on some computers. The
-    // emulator should not.
-    if std::env::var("GALLIUM_DRIVER").is_ok_and(|d| d == "softpipe") {
-        command.env_remove("GALLIUM_DRIVER");
-    }
     Ok(command)
 }
 

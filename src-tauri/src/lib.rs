@@ -19,12 +19,6 @@ pub fn run() {
     if std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() && (has_nvidia() || !has_graphics_card()) {
         std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
     }
-    // Nothing is drawn with 3D graphics then. Mesa's simplest driver leaves out
-    // a compiler that takes 25 MB.
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("GALLIUM_DRIVER").is_none() && !has_graphics_card() {
-        std::env::set_var("GALLIUM_DRIVER", "softpipe");
-    }
 
     let hub = Hub::new(Places::usual());
     let app = tauri::Builder::default()
