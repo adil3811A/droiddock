@@ -62,6 +62,17 @@ impl World {
         self.hub.adb().shell(&serial, command).await.unwrap().text()
     }
 
+    /// Waits until the sample app says this in its logs.
+    async fn says(&mut self, text: &str) {
+        let start = Instant::now();
+        self.event(&format!("\"{text}\" in the logs"), 30, |e| match e {
+            Event::Logs { lines, .. } => lines.iter().any(|l| l.tag == "Sample" && l.text == text).then_some(()),
+            _ => None,
+        })
+        .await;
+        println!("\"{text}\" after {:?}", start.elapsed());
+    }
+
     async fn notification(&mut self, kind: NoticeKind, seconds: u64) -> Notification {
         self.event(&format!("{kind:?}"), seconds, |e| match e {
             Event::Notification(n) if n.kind == kind => Some(n.clone()),
@@ -202,22 +213,9 @@ async fn from_download_to_shutting_down() {
     assert!(crash.title.contains("Settings") && crash.title.ends_with("stopped"));
     assert!(start.elapsed() < Duration::from_secs(4), "the command itself takes a moment too");
 
-    step("Location");
-    hub.set_location(&id, "19.0760, 72.8777", "Mumbai").await.unwrap();
-    sleep(Duration::from_secs(3)).await;
-    println!("{}", world.shell("dumpsys location | grep -m3 'last location'").await);
-    if api.parse::<u32>().unwrap() >= 31 {
-        // The way a phone gets its location is tried on the emulator too.
-        use droiddock_core::location::{clear, prepare, send, Position};
-        let serial = hub.ready_serial(&id).unwrap();
-        prepare(&hub.adb(), &serial).await.unwrap();
-        send(&hub.adb(), &serial, Position { latitude: 18.5204, longitude: 73.8567 }).await.unwrap();
-        let seen = world.shell("dumpsys location | grep 'last location'").await;
-        println!("{seen}");
-        assert!(seen.contains("18.5204") || seen.contains("18.52"), "the phone's way works");
-        clear(&hub.adb(), &serial).await.unwrap();
+    if let Ok(apk) = std::env::var("DROIDDOCK_SAMPLE_APP") {
+        use_sample_app(&mut world, &std::fs::read(apk).unwrap(), api.parse().unwrap()).await;
     }
-    hub.use_real_location(&id).await.unwrap();
 
     step("Screenshot and recording");
     let picture = hub.screenshot(&id).await.unwrap();
@@ -241,4 +239,66 @@ async fn from_download_to_shutting_down() {
     assert!(!hub.has_running_emulator());
     hub.delete_emulator(&id).await.unwrap();
     assert!(!hub.state().devices.iter().any(|d| d.id == id));
+}
+
+/// A small app of our own, in `tests/sample-app`, says in its logs what
+/// reaches it. Its logs are also the test that the open app's logs are shown.
+async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
+    step("The logs of one app");
+    let (hub, id) = (world.hub.clone(), world.id.clone());
+    let serial = hub.ready_serial(&id).unwrap();
+    hub.show_all_logs(&id, false);
+    hub.adb().push(&serial, apk, "/data/local/tmp/sample.apk", 0o644).await.unwrap();
+    println!("{}", world.shell("pm install -r /data/local/tmp/sample.apk; rm /data/local/tmp/sample.apk").await.trim());
+    world.shell("pm grant dev.droiddock.sample android.permission.ACCESS_FINE_LOCATION; pm grant dev.droiddock.sample android.permission.ACCESS_COARSE_LOCATION; cmd location set-location-enabled true").await;
+    world.shell("am start -W -n dev.droiddock.sample/.Main").await;
+    world.says("Ready").await;
+
+    step("Location");
+    hub.set_location(&id, "19.0760, 72.8777", "Mumbai").await.unwrap();
+    world.says("Location: 19.0760, 72.8777").await;
+    hub.use_real_location(&id).await.unwrap();
+    // The way a phone gets its location is tried on the emulator too.
+    use droiddock_core::location::{clear, prepare, send, Position, OLDEST_API};
+    if api >= OLDEST_API {
+        prepare(&hub.adb(), &serial).await.unwrap();
+        for _ in 0..3 {
+            send(&hub.adb(), &serial, Position { latitude: 18.5204, longitude: 73.8567 }).await.unwrap();
+            sleep(Duration::from_millis(700)).await;
+        }
+        world.says("Location: 18.5204, 73.8567").await;
+        clear(&hub.adb(), &serial).await.unwrap();
+    }
+
+    step("Mouse and keyboard");
+    let mut screen = hub.mirror(&id, &Options::live(800, 30, Codec::H264)).await.unwrap();
+    let Packet::Size { width, height } = screen.next().await.unwrap() else { panic!("the size comes first") };
+    let control = screen.control().unwrap().clone();
+    let click = |y: u32| {
+        let at = Point { x: width / 2, y: height * y / 100, width: width as u16, height: height as u16 };
+        control.send(&Control::Touch { touch: Touch::Down, at }).unwrap();
+        control.send(&Control::Touch { touch: Touch::Up, at }).unwrap();
+    };
+    click(30);
+    sleep(Duration::from_secs(2)).await;
+    control.send(&Control::Text { text: "Rice, 2 kg".into() }).unwrap();
+    world.says("Typed: Rice, 2 kg").await;
+
+    step("Turning it");
+    control.send(&Control::Rotate).unwrap();
+    world.says("Turned: landscape").await;
+    control.send(&Control::Rotate).unwrap();
+    world.says("Turned: portrait").await;
+    world.shell("input keyevent 111").await; // closes the keyboard on the screen
+    sleep(Duration::from_secs(2)).await;
+
+    step("A crash by clicking");
+    let start = Instant::now();
+    click(75);
+    let crash = world.notification(NoticeKind::Crash, 30).await;
+    println!("{} after {:?}\n{}", crash.title, start.elapsed(), crash.details.as_deref().unwrap_or_default());
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert_eq!(crash.title, "DroidDock sample stopped");
+    let details = crash.details.unwrap();
+    assert!(details.contains("IllegalStateException: The button was pressed") && details.contains("Main.java"));
 }
