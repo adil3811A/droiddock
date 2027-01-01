@@ -867,7 +867,7 @@ dependencies = [
 
 [[package]]
 name = "droiddock"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "arboard",
  "droiddock-core",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "droiddock-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "dirs 6.0.0",
  "droiddock-fake-device",
@@ -903,7 +903,7 @@ dependencies = [
 
 [[package]]
 name = "droiddock-fake-device"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "tokio",
 ]

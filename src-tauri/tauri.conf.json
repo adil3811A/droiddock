@@ -29,8 +29,17 @@
     "category": "DeveloperTool",
     "shortDescription": "Use Android emulators and phones without Android Studio",
     "longDescription": "DroidDock creates and runs Android emulators, and shows and controls physical phones, with live memory, CPU, logs and crash notifications.",
-    "licenseFile": "../vendor/scrcpy/LICENSE",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "resources": { "../THIRD-PARTY.md": "THIRD-PARTY.md" }
+    "resources": { "../THIRD-PARTY.md": "THIRD-PARTY.md", "../vendor/scrcpy/LICENSE": "scrcpy-LICENSE" },
+    "linux": {
+      "deb": {
+        "section": "devel",
+        "depends": ["gstreamer1.0-plugins-good"],
+        "recommends": ["gstreamer1.0-libav"]
+      },
+      "rpm": { "recommends": ["gstreamer1-plugins-good", "gstreamer1-plugin-openh264"] }
+    },
+    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "12.0" },
+    "windows": { "nsis": { "installMode": "currentUser" } }
   }
 }
