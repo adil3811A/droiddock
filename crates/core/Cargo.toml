@@ -1,0 +1,24 @@
+[package]
+name = "droiddock-core"
+description = "Everything DroidDock does with Android devices, without any screen of its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+dirs = "6"
+mdns-sd = { version = "0.23", default-features = false, features = ["async"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+rand = "0.9"
+roxmltree = "0.21"
+sha1 = "0.10"
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+droiddock-fake-device = { path = "../fake-device" }
+tempfile = "3"

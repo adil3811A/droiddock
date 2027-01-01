@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sdk:sdk-repository xmlns:sdk="http://schemas.android.com/sdk/android/repo/repository2/03" xmlns:generic="http://schemas.android.com/repository/android/generic/02" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <license id="android-sdk-license" type="text">Terms and Conditions
+Be good.</license>
+  <channel id="channel-0">stable</channel>
+  <channel id="channel-3">canary</channel>
+  <remotePackage path="platform-tools">
+    <type-details xsi:type="generic:genericDetailsType"/>
+    <revision><major>36</major><minor>0</minor><micro>0</micro></revision>
+    <display-name>Android SDK Platform-Tools</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives>
+      <archive><complete><size>7800000</size><checksum type="sha1">AAAA</checksum><url>platform-tools_r36.0.0-win.zip</url></complete><host-os>windows</host-os></archive>
+      <archive><complete><size>7900000</size><checksum type="sha1">BBBB</checksum><url>platform-tools_r36.0.0-linux.zip</url></complete><host-os>linux</host-os></archive>
+      <archive><complete><size>8000000</size><checksum type="sha1">CCCC</checksum><url>platform-tools_r36.0.0-darwin.zip</url></complete><host-os>macosx</host-os></archive>
+    </archives>
+  </remotePackage>
+  <remotePackage path="emulator">
+    <type-details xsi:type="generic:genericDetailsType"/>
+    <revision><major>36</major><minor>2</minor><micro>1</micro></revision>
+    <display-name>Android Emulator</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives>
+      <archive><complete><size>400000000</size><checksum type="sha1">D1</checksum><url>emulator-darwin_x64.zip</url></complete><host-os>macosx</host-os><host-arch>x64</host-arch></archive>
+      <archive><complete><size>300000000</size><checksum type="sha1">D2</checksum><url>emulator-darwin_aarch64.zip</url></complete><host-os>macosx</host-os><host-arch>aarch64</host-arch></archive>
+      <archive><complete><size>310000000</size><checksum type="sha1">D3</checksum><url>emulator-linux_x64.zip</url></complete><host-os>linux</host-os><host-arch>x64</host-arch></archive>
+    </archives>
+  </remotePackage>
+  <remotePackage path="emulator">
+    <type-details xsi:type="generic:genericDetailsType"/>
+    <revision><major>37</major><minor>0</minor><micro>0</micro></revision>
+    <display-name>Android Emulator</display-name>
+    <channelRef ref="channel-3"/>
+    <archives><archive><complete><size>1</size><checksum type="sha1">E</checksum><url>emulator-canary.zip</url></complete></archive></archives>
+  </remotePackage>
+  <remotePackage path="from-somewhere-else">
+    <type-details xsi:type="generic:genericDetailsType"/>
+    <revision><major>1</major></revision>
+    <display-name>Not Google</display-name>
+    <channelRef ref="channel-0"/>
+    <archives><archive><complete><size>1</size><checksum type="sha1">F</checksum><url>https://example.com/tool.zip</url></complete></archive></archives>
+  </remotePackage>
+</sdk:sdk-repository>
