@@ -115,7 +115,7 @@ jobs:
         with: { name: build-linux-x86_64, path: builds }
       - uses: actions/download-artifact@v4
         with: { name: pretend-phone, path: builds }
-      - run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick tesseract-ocr
       - run: chmod +x builds/fake-device builds/*.AppImage && packaging/try-on.sh ${{ matrix.image }} builds pictures
       - run: echo "name=$(echo '${{ matrix.image }}' | tr ':/' '--')" >> "$GITHUB_OUTPUT"
         id: image

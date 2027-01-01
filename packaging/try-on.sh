@@ -13,9 +13,15 @@ docker run --rm --shm-size 1g -v "$here:/packaging:ro" -v "$builds:/builds:ro" -
   bash /packaging/inside.sh
 
 # The pretend phone's screen is plain green. Count how much of it is there.
+bad=0
 for picture in "$out"/*.png; do
   green=$(convert "$picture" -fuzz 8% -fill black +opaque '#0B9464' -fill white -opaque '#0B9464' \
     -format '%[fx:round(mean*w*h)]' info:)
   echo "$(basename "$picture"): $green green points"
-  test "$green" -gt 50000
+  if test "$green" -lt 50000; then
+    bad=1
+    echo "What the picture says instead:"
+    tesseract "$picture" - 2> /dev/null | grep -v '^ *$'
+  fi
 done
+exit $bad

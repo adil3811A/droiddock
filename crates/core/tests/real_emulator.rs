@@ -263,6 +263,8 @@ async fn use_sample_app(world: &mut World, apk: &[u8], api: u32) {
     let pune = Position { latitude: 18.5204, longitude: 73.8567 };
     if api < COMMAND_API {
         let held = hold(&hub.adb(), &serial, pune).await.unwrap();
+        sleep(Duration::from_secs(2)).await;
+        println!("{}", world.shell("ps -A | grep app_process; dumpsys location | head -70").await);
         world.says("Location: 18.5204, 73.8567").await;
         drop(held);
         sleep(Duration::from_secs(3)).await;

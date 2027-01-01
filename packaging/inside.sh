@@ -35,6 +35,8 @@ sleep 1
 "$image" devices | tee /tmp/devices
 grep -q "Office phone\|SM-\|R58M" /tmp/devices
 
+echo "Video players: $(ls /usr/lib/*/gstreamer-1.0/ /usr/lib64/gstreamer-1.0/ /usr/lib/gstreamer-1.0/ 2> /dev/null | grep -E 'libav|vpx|openh264|videoparsers' | tr '\n' ' ')"
+
 # Opens DroidDock, goes to the phone's tab and takes a picture.
 cat > /tmp/look.sh <<'END'
 picture=$1; shift
