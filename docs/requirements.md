@@ -37,6 +37,7 @@ Every line of the two requirements documents and every screen of the design is h
 | Rust and Tauri, TypeScript, the system's own web view | Done | |
 | Missing Android tools are installed on first start, after the size and a yes | Tested | `screens.test.tsx`, real app with Google's real server |
 | Android tools that are there already are used | Tested | `sdk` unit tests, `screens.test.tsx` for a folder chosen by hand |
+| Shows which Android tools are here already and which need installing, with their size | Tested | `tools` unit tests and `screens.test.tsx` for none, some and all of them. Real app with some of them (`e2e/app.test.mjs`) and with Google's real server (`e2e/google.test.mjs`) |
 | Creating offers model, Android version, RAM and storage, with sensible values | Tested | `screens.test.tsx`, real app |
 | A missing system image is downloaded after the size and a yes | Tested | `screens.test.tsx`, real app |
 | Starts fresh. Quick start is a switch for each emulator. A button clears the saved state | Tested | `emulator` and `avd` unit tests, `screens.test.tsx` |
@@ -93,6 +94,8 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 | One device's problem leaves the other tabs alone | Tested | `a_problem_with_one_device_leaves_the_others_alone` |
 | A set location is given back when the phone was unplugged, or DroidDock closes | Tested | `a_phone_unplugged_with_a_set_location…` |
 | If a video decoder says it works and then does not, the other kind of video is tried. If none works, the app says why | Tested | `player.test.ts`, `live-screen.test.tsx` |
+| Opening DroidDock always shows a window, with the reason in it if it cannot start | Tested on Linux | `e2e/opening.mjs`: a page that never loads, and a web view that keeps crashing |
+| The icon opens the window with the terminal command switched on too | Tested | `packaging/inside.sh` on seven systems, `e2e/opening.mjs` |
 | If the page inside the window crashes, it comes back by itself | Tested on Linux | `e2e/window.mjs` |
 | An emulator that is only starting can be stopped, and closing DroidDock stops it too | Tested | `an_emulator_that_is_only_starting_can_be_stopped` |
 | Logs on display have a size limit | Tested | `never_keeps_more_than_its_limit`, `store.test.ts` |

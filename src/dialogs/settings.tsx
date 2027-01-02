@@ -79,9 +79,18 @@ export function SettingsDialog() {
           <p class="hint">{now.hasTools ? now.toolsFolder : "Not on this computer yet"}</p>
         </div>
         {now.hasTools ? (
-          <Button aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-            Change
-          </Button>
+          <div class="setting-acts">
+            <Button
+              onClick={() => {
+                dialog.value = { name: "tools" };
+              }}
+            >
+              See what is there
+            </Button>
+            <Button aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+              Change
+            </Button>
+          </div>
         ) : (
           <Button
             onClick={() => {

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { makeVideo, open, sleep } from "./driver.mjs";
+import { addSomeTools, makeVideo, open, sleep } from "./driver.mjs";
 
 let app;
 const results = "test-results";
@@ -12,7 +12,13 @@ const results = "test-results";
 before(async () => {
   mkdirSync(results, { recursive: true });
   const video = makeVideo(results);
-  app = await open({ video, ports: 7, settings: { theme: "light" } });
+  app = await open({
+    video,
+    ports: 7,
+    settings: { theme: "light" },
+    prepare: addSomeTools,
+    env: { ANDROID_HOME: "", ANDROID_SDK_ROOT: "" },
+  });
   await app.resize(1200, 760);
 });
 after(() => app.close());
@@ -23,6 +29,20 @@ test("lists the phone and the emulator that are connected", async () => {
   await says("2 connected");
   await says("Connected by USB");
   await app.picture(join(results, "start.png"));
+});
+
+test("shows which Android tools are here already, and which need installing", async () => {
+  const note = `document.querySelector(".notice")?.innerText`;
+  await app.until(`${note}?.includes("Already here: Platform tools.")`);
+  assert.match(await app.run(`return ${note}`), /Needs installing for emulators: Android Emulator, Android version/);
+  await app.click("See the list");
+  await app.until(`document.querySelectorAll(".parts li").length === 3`);
+  const rows = await app.run(`return [...document.querySelectorAll(".parts li")].map((row) => row.innerText)`);
+  assert.match(rows[0], /Platform tools 36\.0\.0\s+Already here/);
+  assert.match(rows[1], /Android Emulator\s+Needs installing/);
+  await app.picture(join(results, "tools.png"));
+  await app.click("OK");
+  await app.until(`!${note}`);
 });
 
 test("makes a new QR code each time", async () => {

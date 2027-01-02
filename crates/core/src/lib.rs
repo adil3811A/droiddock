@@ -23,6 +23,7 @@ pub mod rotation;
 pub mod sdk;
 pub mod stats;
 pub mod store;
+pub mod tools;
 pub mod update;
 pub mod usb;
 pub mod view;

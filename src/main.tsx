@@ -1,6 +1,7 @@
 import { effect } from "@preact/signals";
 import { render } from "preact";
 import { App } from "./app";
+import { errorText } from "./format";
 import { start, state } from "./store";
 import "./styles.css";
 
@@ -10,7 +11,12 @@ effect(() => {
   document.documentElement.dataset.theme = theme;
 });
 
-render(<App />, document.getElementById("app") as HTMLElement);
-start().catch((error) => {
-  document.body.textContent = `DroidDock could not start: ${error}`;
-});
+// Until there is something to show, the page says that DroidDock is starting,
+// or why it cannot. See public/start.js.
+start().then(
+  () => {
+    document.getElementById("starting")?.remove();
+    render(<App />, document.getElementById("app") as HTMLElement);
+  },
+  (error) => window.cannotStart(errorText(error)),
+);

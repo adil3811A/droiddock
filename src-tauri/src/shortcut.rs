@@ -40,6 +40,19 @@ pub fn add() -> Result<Shortcut> {
     Ok(state())
 }
 
+/// Opens the window in a process of its own, so that the terminal is free again.
+pub fn open_window() {
+    use std::process::{Command, Stdio};
+    let Some(program) = program() else { return };
+    let mut command = Command::new(program);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    if let Err(e) = command.spawn() {
+        eprintln!("The window could not be opened: {e}");
+    }
+}
+
 /// The file that started DroidDock. For an AppImage that is the image itself.
 fn program() -> Option<PathBuf> {
     droiddock_core::update::own_appimage().or_else(|| std::env::current_exe().ok())

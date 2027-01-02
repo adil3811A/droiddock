@@ -29,11 +29,13 @@ use crate::rotation;
 use crate::sdk::Sdk;
 use crate::stats::{self, Sample, Stats};
 use crate::store::{Place, Settings, Store};
+use crate::tools::{self, Part, Tools};
 use crate::update::{self, NewVersion};
 
 const STATS_EVERY: Duration = Duration::from_millis(1500);
 const LOGS_EVERY: Duration = Duration::from_millis(250);
 const NOTIFICATIONS: usize = 200;
+const FIRST_PICTURE: Duration = Duration::from_secs(10);
 
 /// Where the app keeps things. Tests use folders of their own.
 #[derive(Debug, Clone)]
@@ -204,6 +206,8 @@ pub struct Offer {
     pub size: u64,
     /// Google's licence terms, which the user accepts with the download.
     pub terms: String,
+    /// What the wish needs, with what is here already and what is not.
+    pub parts: Vec<Part>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -754,17 +758,49 @@ impl Hub {
     // ---- emulators ----
 
     pub async fn android_versions(&self) -> Result<Vec<AndroidVersion>> {
-        let repository = self.repository().await?;
         let sdk = self.lock().sdk.clone();
-        let list = repository.system_images(Host::this().abi(), info::OLDEST_API);
-        Ok(list
+        let here = tools::images(&sdk, Host::this().abi());
+        let version = |image: &str, api: u32, installed| AndroidVersion {
+            image: image.into(),
+            name: format!("Android {}", android_name(api)),
+            installed,
+        };
+        let repository = match self.repository().await {
+            Ok(repository) => repository,
+            // Without internet, the versions that are here still work.
+            Err(_) if !here.is_empty() => {
+                let mut list: Vec<_> = here.iter().map(|i| version(&i.id, i.api, true)).collect();
+                list.dedup_by(|a, b| a.name == b.name);
+                return Ok(list);
+            }
+            Err(e) => return Err(e),
+        };
+        let offered = repository.system_images(Host::this().abi(), info::OLDEST_API);
+        Ok(offered
             .into_iter()
-            .map(|p| AndroidVersion {
-                image: p.id.clone(),
-                name: format!("Android {}", android_name(p.api.unwrap_or(0))),
-                installed: sdk.has_package(&p.id),
+            .map(|p| {
+                let api = p.api.unwrap_or(0);
+                // Another kind of the same version, such as the one with
+                // Google Play, does as well. It is not downloaded again.
+                match here.iter().find(|i| i.id == p.id).or_else(|| here.iter().find(|i| i.api == api)) {
+                    Some(image) => version(&image.id, api, true),
+                    None => version(&p.id, api, false),
+                }
             })
             .collect())
+    }
+
+    /// The Android tools that are here, and those that are not. `sizes` asks
+    /// Google's server how big the missing ones are.
+    pub async fn tools(&self, sizes: bool) -> Tools {
+        let sdk = self.lock().sdk.clone();
+        let repository = if sizes { self.repository().await.ok() } else { None };
+        tools::all(&sdk, Host::this().abi(), repository.as_deref())
+    }
+
+    /// The user has seen which Android tools were here. The note about it goes.
+    pub fn tools_seen(&self) -> Result<()> {
+        self.change_settings(|s| s.tools_seen = true)
     }
 
     async fn repository(&self) -> Result<Arc<Repository>> {
@@ -1196,12 +1232,14 @@ impl Hub {
         let file = self.new_file(&self.places.videos, id, "mp4")?;
         let mut recorder = Recorder::create(&file)?;
         let (stop, mut stopped) = mpsc::channel::<()>(1);
+        let (began, has_begun) = tokio::sync::oneshot::channel();
         self.lock().watched.entry(id.into()).or_default().recording = Some(stop);
         self.publish();
         let hub = self.clone();
         let id = id.to_string();
         tokio::spawn(async move {
             let mut first: Option<Instant> = None;
+            let mut began = Some(began);
             let result = loop {
                 tokio::select! {
                     _ = stopped.recv() => break Ok(()),
@@ -1211,6 +1249,7 @@ impl Hub {
                         Ok(Packet::Frame { time, key, data }) => {
                             if key {
                                 first.get_or_insert_with(Instant::now);
+                                began.take().map(|b| b.send(()));
                             }
                             if let Err(e) = recorder.add(time, key, &data) {
                                 break Err(e);
@@ -1234,6 +1273,9 @@ impl Hub {
             }
             hub.publish();
         });
+        // A busy device needs a moment for its first picture. Stopped before
+        // that, there would be nothing to save.
+        timeout(FIRST_PICTURE, has_begun).await.ok();
         Ok(())
     }
 
@@ -1323,15 +1365,19 @@ impl Hub {
     pub async fn offer(&self, for_emulator: bool, image: Option<&str>) -> Result<Offer> {
         let sdk = self.lock().sdk.clone();
         let mut wanted = vec![];
-        if sdk.adb().is_none() || (for_emulator && !sdk.has_package("platform-tools")) {
-            wanted.push("platform-tools");
+        if sdk.adb().is_none() || (for_emulator && !sdk.has_package(tools::PLATFORM_TOOLS)) {
+            wanted.push(tools::PLATFORM_TOOLS);
         }
         if for_emulator && sdk.emulator().is_none() {
-            wanted.push("emulator");
+            wanted.push(tools::EMULATOR);
         }
         wanted.extend(image.filter(|i| !sdk.has_package(i)));
+        let needed = [Some(tools::PLATFORM_TOOLS), for_emulator.then_some(tools::EMULATOR), image];
+        let parts = |offered: Option<&Repository>| {
+            needed.iter().flatten().map(|id| tools::part(&sdk, id, !wanted.contains(id), offered)).collect()
+        };
         if wanted.is_empty() {
-            return Ok(Offer { packages: vec![], size: 0, terms: String::new() });
+            return Ok(Offer { packages: vec![], size: 0, terms: String::new(), parts: parts(None) });
         }
         let repository = self.repository().await?;
         let packages: Vec<&Package> = wanted
@@ -1345,6 +1391,7 @@ impl Hub {
             packages: wanted.iter().map(|s| s.to_string()).collect(),
             size: packages.iter().map(|p| p.size).sum(),
             terms: terms.join("\n\n"),
+            parts: parts(Some(&repository)),
         })
     }
 
@@ -1369,11 +1416,7 @@ impl Hub {
             let total: u64 = list.iter().map(|p| p.size).sum();
             let mut before = 0;
             for package in list {
-                let title = match package.id.split(';').next() {
-                    Some("platform-tools") => "Android connection tools".to_string(),
-                    Some("emulator") => "Android Emulator".to_string(),
-                    _ => format!("Android {}", android_name(package.api.unwrap_or(0))),
-                };
+                let title = tools::name(&package.id);
                 let mut last = Instant::now() - Duration::from_secs(1);
                 let tell = |done: u64, unpacking: bool| {
                     events

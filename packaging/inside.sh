@@ -15,11 +15,17 @@ test -n "$install"
 
 case " $ID ${ID_LIKE:-} " in
   *suse*)
-    zypper -n --gpg-auto-import-keys refresh > /dev/null
+    # Its server refuses files for a while when it is being updated.
+    for wait in 20 60 120 0; do
+      zypper -n --gpg-auto-import-keys refresh > /tmp/refreshed 2>&1 && ! grep -q "is invalid" /tmp/refreshed && break
+      cat /tmp/refreshed
+      sleep "$wait"
+    done
     zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps dejavu-fonts
     ;;
   *" fedora "*)
-    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng dejavu-sans-fonts
+    # Leaves a server that hardly answers for the next one.
+    dnf install -y --setopt=minrate=200k --setopt=timeout=15 --setopt=max_parallel_downloads=10 ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng dejavu-sans-fonts
     ;;
   *" arch "*)
     pacman -Syu --noconfirm ${install#pacman -S } xorg-server-xvfb xdotool imagemagick dbus procps-ng ttf-dejavu
@@ -75,12 +81,26 @@ fi
 # Then a phone that can only send VP8.
 kill "$phone"; wait "$phone" 2> /dev/null || true
 phone /builds/screen.ivf
-look /out/vp8.png "$image"
+
+# From here on the terminal command is switched on, as in the settings. Its
+# folder comes first, as on Fedora, so a menu can find it before the program.
+terminal_command() {
+  mkdir -p "$HOME/.local/bin"
+  printf "#!/bin/sh\n# Added by DroidDock\nexec '%s' command \"\$@\"\n" "$1" > "$HOME/.local/bin/droiddock"
+  chmod +x "$HOME/.local/bin/droiddock"
+}
+export PATH="$HOME/.local/bin:$PATH"
+terminal_command "$image"
+look /out/vp8.png droiddock
 case " $ID ${ID_LIKE:-} " in
   *suse*) zypper -n --no-gpg-checks install /builds/*.rpm ;;
   *" fedora "*) dnf install -y /builds/*.rpm ;;
   *" arch "*) exit 0 ;;
   *) apt-get install -y -qq /builds/*.deb ;;
 esac > /tmp/installed 2>&1 || { tail -30 /tmp/installed; exit 1; }
+terminal_command /usr/bin/droiddock
 droiddock devices
-look /out/package.png droiddock
+# Started the way the menu does it.
+entry=$(ls /usr/share/applications/*roid*ock.desktop)
+cat "$entry"
+look /out/package.png sh -c "$(sed -n 's/^Exec=//p' "$entry")"

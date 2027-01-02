@@ -60,6 +60,7 @@ export interface Settings {
   theme: Theme;
   frameRate: FrameRate;
   toolsFolder: string | null;
+  toolsSeen: boolean;
   recentPlaces: Place[];
 }
 
@@ -107,10 +108,27 @@ export type HubEvent =
   | ({ type: "download" } & Progress)
   | ({ type: "pairing" } & Pairing);
 
+/** One of Google's Android tools, or an Android version for emulators. */
+export interface Part {
+  id: string;
+  name: string;
+  installed: boolean;
+  version: string | null;
+  /** Of a missing part, once Google said so. */
+  size: number | null;
+}
+
+export interface Tools {
+  folder: string;
+  found: boolean;
+  parts: Part[];
+}
+
 export interface Offer {
   packages: string[];
   size: number;
   terms: string;
+  parts: Part[];
 }
 
 export interface Model {
@@ -199,6 +217,8 @@ export const api = {
   record: (id: string, on: boolean) => invoke<void>("record", { id, on }),
   setLocation: (id: string, position: string, name: string) => invoke<void>("set_location", { id, position, name }),
   useRealLocation: (id: string) => invoke<void>("use_real_location", { id }),
+  tools: (sizes: boolean) => invoke<Tools>("tools", { sizes }),
+  toolsSeen: () => invoke<void>("tools_seen"),
   offer: (forEmulator: boolean, image: string | null) => invoke<Offer>("offer", { forEmulator, image }),
   install: (packages: string[]) => invoke<void>("install", { packages }),
   stopDownload: () => invoke<void>("stop_download"),
