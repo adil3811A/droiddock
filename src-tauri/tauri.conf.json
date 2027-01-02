@@ -37,7 +37,7 @@
         "depends": ["gstreamer1.0-plugins-good"],
         "recommends": ["gstreamer1.0-libav"]
       },
-      "rpm": { "recommends": ["gstreamer1-plugins-good", "gstreamer1-plugin-openh264"] }
+      "rpm": { "release": "2", "recommends": ["gstreamer1-plugins-good", "gstreamer1-plugin-openh264"] }
     },
     "macOS": { "signingIdentity": "-", "minimumSystemVersion": "12.0" },
     "windows": { "nsis": { "installMode": "currentUser" } }

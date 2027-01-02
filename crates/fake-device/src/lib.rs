@@ -2,7 +2,7 @@
 //! real adb server and a real phone do, so DroidDock's own code runs in tests
 //! from end to end. It is never part of the app that people download.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -89,7 +89,9 @@ struct Shared {
     pairing: Option<(String, String)>,
     /// Addresses that answer, and the device behind each.
     wireless: HashMap<String, FakeDevice>,
-    video: Option<Arc<Video>>,
+    videos: Vec<Arc<Video>>,
+    /// The screens that are sent as VP8.
+    vp8_screens: HashSet<String>,
     refuse_codec: Option<String>,
     streams: usize,
     ticks: HashMap<String, (u64, u64)>,
@@ -179,8 +181,13 @@ impl FakeAdb {
         self.lock().streams
     }
 
+    /// Shows a video as the phone's screen. One of each kind can be there; the
+    /// phone then refuses only a kind it has none of.
     pub fn play(&self, video: Video) {
-        self.change(|s| s.video = Some(Arc::new(video)));
+        self.change(|s| {
+            s.videos.retain(|v| v.vp8 != video.vp8);
+            s.videos.push(Arc::new(video));
+        });
     }
 
     /// Makes the phone unable to send its screen in one form.
@@ -429,14 +436,23 @@ impl FakeAdb {
         let refused = self.lock().refuse_codec.clone();
         let codec =
             command.split("video_codec=").nth(1).and_then(|c| c.split(' ').next()).unwrap_or("h264").to_string();
-        if refused.as_deref() == Some(&codec) {
+        let vp8 = codec == "vp8";
+        let missing = {
+            let shared = self.lock();
+            !shared.videos.is_empty() && shared.videos.iter().all(|v| v.vp8 != vp8)
+        };
+        if missing || refused.as_deref() == Some(&codec) {
             return stream.write_all(b"[server] ERROR: Could not create default video encoder\n").await;
         }
         let Some(id) = command.split("scid=").nth(1).and_then(|c| c.split(' ').next()) else { return Ok(()) };
         {
             let mut shared = self.lock();
+            if vp8 {
+                shared.vp8_screens.insert(id.to_string());
+            }
             shared.ticks.insert(format!("screen {id}"), (0, u64::from(command.contains("control=false"))));
         }
+        println!("The phone sends its screen as {codec}");
         stream.write_all(b"[server] INFO: Device: [samsung] samsung SM-A146P (Android 14)\n").await?;
         // Runs until DroidDock closes the connection.
         stream.read_u8().await.ok();
@@ -458,7 +474,7 @@ impl FakeAdb {
             Some(1) => {
                 okay(&mut stream).await?;
                 self.change(|s| s.streams += 1);
-                let result = self.send_video(stream).await;
+                let result = self.send_video(stream, id).await;
                 self.change(|s| s.streams -= 1);
                 result
             }
@@ -476,8 +492,13 @@ impl FakeAdb {
         }
     }
 
-    async fn send_video(&self, stream: TcpStream) -> std::io::Result<()> {
-        let video = self.lock().video.clone().unwrap_or_else(|| Arc::new(Video::tiny()));
+    async fn send_video(&self, stream: TcpStream, id: &str) -> std::io::Result<()> {
+        let video = {
+            let shared = self.lock();
+            let vp8 = shared.vp8_screens.contains(id);
+            let found = shared.videos.iter().find(|v| v.vp8 == vp8).cloned();
+            found.unwrap_or_else(|| Arc::new(Video::tiny()))
+        };
         let (mut closed, mut out) = stream.into_split();
         let send = async {
             let mut name = [0u8; 65];

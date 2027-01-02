@@ -30,8 +30,13 @@ case " $ID ${ID_LIKE:-} " in
     ;;
 esac > /tmp/installed 2>&1 || { tail -30 /tmp/installed; exit 1; }
 
-/builds/fake-device 5799 /builds/screen.ivf 540x1200 30 &
-sleep 1
+# The pretend phone sends H.264 to those who can play it, and VP8 to others.
+phone() {
+  /builds/fake-device 5799 "$1" 540x1200 30 "${@:2}" >> /tmp/phone 2>&1 &
+  phone=$!
+  sleep 1
+}
+phone /builds/screen.h264 /builds/screen.ivf
 "$image" devices | tee /tmp/devices
 grep -q "Office phone\|SM-\|R58M" /tmp/devices
 
@@ -59,7 +64,18 @@ look() {
   kill "$display"; wait "$display" 2> /dev/null || true
   test -s "$1" || { cat /tmp/errors; exit 1; }
 }
-look /out/screen.png "$image"
+look /out/h264.png "$image"
+cat /tmp/phone
+if ls /usr/lib*/gstreamer-1.0/*openh264* /usr/lib*/gstreamer-1.0/*libav* /usr/lib/*/gstreamer-1.0/*libav* > /dev/null 2>&1 &&
+  test "$(grep 'sends its screen' /tmp/phone | tail -1 | grep -c h264)" = 0; then
+  echo "This system can play H.264, and DroidDock did not use it"
+  exit 1
+fi
+
+# Then a phone that can only send VP8.
+kill "$phone"; wait "$phone" 2> /dev/null || true
+phone /builds/screen.ivf
+look /out/vp8.png "$image"
 case " $ID ${ID_LIKE:-} " in
   *suse*) zypper -n --no-gpg-checks install /builds/*.rpm ;;
   *" fedora "*) dnf install -y /builds/*.rpm ;;
