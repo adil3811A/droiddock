@@ -15,7 +15,12 @@ test -n "$install"
 
 case " $ID ${ID_LIKE:-} " in
   *suse*)
-    zypper -n --gpg-auto-import-keys refresh > /dev/null
+    # Its server refuses files for a while when it is being updated.
+    for wait in 20 60 120 0; do
+      zypper -n --gpg-auto-import-keys refresh > /tmp/refreshed 2>&1 && ! grep -q "is invalid" /tmp/refreshed && break
+      cat /tmp/refreshed
+      sleep "$wait"
+    done
     zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps dejavu-fonts
     ;;
   *" fedora "*)
