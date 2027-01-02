@@ -77,9 +77,11 @@ async fn main() -> std::io::Result<()> {
                 adb.log(PHONE, &format!("{}  4321  4321 E AndroidRuntime: {text}", stamp(second + 1)));
             }
         }
-        // Tests read from this file how many screens are being sent.
+        // Tests read from this file how many screens are being sent. It is put
+        // there in one go, so that they never find it empty.
         if let Ok(file) = std::env::var("FAKE_STREAMS_FILE") {
-            std::fs::write(file, adb.streams().to_string()).ok();
+            let new = format!("{file}.new");
+            std::fs::write(&new, adb.streams().to_string()).and_then(|()| std::fs::rename(&new, file)).ok();
         }
         step += 1;
         sleep(Duration::from_secs(2)).await;
