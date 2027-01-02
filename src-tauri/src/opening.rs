@@ -1,6 +1,9 @@
 //! Makes sure that opening DroidDock always shows something: its window, and
 //! the reason in it if the page inside cannot start.
 
+// Only WebKit on Linux says when its page crashed.
+#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
+
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
