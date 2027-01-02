@@ -37,6 +37,7 @@ Every line of the two requirements documents and every screen of the design is h
 | Rust and Tauri, TypeScript, the system's own web view | Done | |
 | Missing Android tools are installed on first start, after the size and a yes | Tested | `screens.test.tsx`, real app with Google's real server |
 | Android tools that are there already are used | Tested | `sdk` unit tests, `screens.test.tsx` for a folder chosen by hand |
+| Shows which Android tools are here already and which need installing, with their size | Tested | `tools` unit tests and `screens.test.tsx` for none, some and all of them. Real app with some of them (`e2e/app.test.mjs`) and with Google's real server (`e2e/google.test.mjs`) |
 | Creating offers model, Android version, RAM and storage, with sensible values | Tested | `screens.test.tsx`, real app |
 | A missing system image is downloaded after the size and a yes | Tested | `screens.test.tsx`, real app |
 | Starts fresh. Quick start is a switch for each emulator. A button clears the saved state | Tested | `emulator` and `avd` unit tests, `screens.test.tsx` |

@@ -1,5 +1,5 @@
 // Uses the screens and dialogs the way a person does, without the Rust side.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, type Device, type Notification, type State } from "./api";
 import { Dialogs } from "./dialogs/dialogs";
@@ -39,7 +39,7 @@ const emulator: Device = {
 const usual: State = {
   devices: [emulator, phone],
   notifications: [],
-  settings: { theme: "system", frameRate: "auto", toolsFolder: null, recentPlaces: [] },
+  settings: { theme: "system", frameRate: "auto", toolsFolder: null, toolsSeen: true, recentPlaces: [] },
   hasTools: true,
   hasEmulator: true,
   toolsFolder: "/home/me/Android/Sdk",
@@ -170,8 +170,111 @@ test("a phone that Linux does not allow can be allowed after a yes", async () =>
 
 // ---- downloads ----
 
+const part = (id: string, name: string, installed: boolean, size: number | null = null) => ({
+  id,
+  name,
+  installed,
+  version: installed ? "36.0.0" : null,
+  size,
+});
+const adb = part("platform-tools", "Platform tools", false, 9_400_000);
+const needed = { packages: ["platform-tools"], size: 9_400_000, terms: "", parts: [adb] };
+const nothing = { packages: [], size: 0, terms: "", parts: [] };
+const folder = "/home/me/Android/Sdk";
+
+/** What the list says, row by row. */
+const rows = () => screen.getAllByRole("listitem").map((row) => row.textContent);
+
+beforeEach(() => {
+  answer("tools", {
+    folder,
+    found: false,
+    parts: [adb, part("emulator", "Android Emulator", false), part("", "Android version for an emulator", false)],
+  });
+  answer("toolsSeen", null);
+});
+
+test("shows at the start which Android tools are here already, until that was seen", async () => {
+  answer("tools", {
+    folder,
+    found: true,
+    parts: [part("platform-tools", "Platform tools", true), part("emulator", "Android Emulator", false)],
+  });
+  const seen = answer("toolsSeen", null);
+  handle({ type: "state", ...usual, settings: { ...usual.settings, toolsSeen: false } });
+  const { container } = render(<StartScreen />);
+  await screen.findByText(/found in \/home\/me\/Android\/Sdk/);
+  const note = container.querySelector(".notice")?.textContent;
+  expect(note).toContain("Already here: Platform tools.");
+  expect(note).toContain("Needs installing for emulators: Android Emulator.");
+  fireEvent.click(button("OK"));
+  expect(seen).toHaveBeenCalled();
+  act(() => handle({ type: "state", ...usual }));
+  expect(container.querySelector(".notice")).toBeNull();
+});
+
+test("a computer with some of the Android tools shows what is here and what is missing", async () => {
+  const list = (size: number | null) => ({
+    folder,
+    found: true,
+    parts: [
+      part("platform-tools", "Platform tools", true),
+      part("emulator", "Android Emulator", false, size),
+      part("", "Android version for an emulator", false, size),
+    ],
+  });
+  vi.spyOn(api, "tools").mockImplementation(async (sizes) => list(sizes ? 400_000_000 : null));
+  answer("offer", nothing);
+  const install = answer("install", null);
+  const seen = answer("toolsSeen", null);
+  answer("models", []);
+  answer("androidVersions", []);
+  dialog.value = { name: "tools" };
+  render(<Dialogs />);
+  expect(
+    await screen.findByText(/Found in \/home\/me\/Android\/Sdk.*does not download it again or change it/),
+  ).toBeTruthy();
+  await waitFor(() =>
+    expect(rows()).toEqual([
+      "Platform tools 36.0.0Already here",
+      "Android EmulatorNeeds installing, 400 MB",
+      "Android version for an emulatorNeeds installing, about 400 MB",
+    ]),
+  );
+  expect(seen).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Accept and download" })).toBeNull();
+  fireEvent.click(button("Create an emulator"));
+  expect(dialog.value).toEqual({ name: "create" });
+  expect(install).not.toHaveBeenCalled();
+});
+
+test("a computer with all the Android tools has nothing to install", async () => {
+  answer("tools", {
+    folder,
+    found: true,
+    parts: [part("platform-tools", "Platform tools", true), part("emulator", "Android Emulator", true)],
+  });
+  answer("offer", nothing);
+  dialog.value = { name: "tools" };
+  render(<Dialogs />);
+  fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+  expect(dialog.value).toBeNull();
+});
+
+test("a computer without the Android tools lists what needs installing", async () => {
+  answer("offer", needed);
+  dialog.value = { name: "tools" };
+  render(<Dialogs />);
+  expect(await screen.findByText(/They are not on this computer yet/)).toBeTruthy();
+  expect(rows()).toEqual([
+    "Platform toolsNeeds installing, 9.4 MB",
+    "Android EmulatorNeeds installing",
+    "Android version for an emulatorNeeds installing",
+  ]);
+});
+
 test("the Android tools are downloaded only after showing the size and a yes", async () => {
-  answer("offer", { packages: ["platform-tools"], size: 9_400_000, terms: "Google's terms" });
+  answer("offer", { ...needed, terms: "Google's terms" });
   const install = answer("install", null);
   dialog.value = { name: "tools" };
   render(<Dialogs />);
@@ -183,7 +286,7 @@ test("the Android tools are downloaded only after showing the size and a yes", a
 });
 
 test("Android tools in an unusual place can be used instead of a download", async () => {
-  answer("offer", { packages: ["platform-tools"], size: 9_400_000, terms: "" });
+  answer("offer", { ...needed });
   const choose = vi.spyOn(api, "chooseToolsFolder").mockRejectedValueOnce("There are no Android tools in that folder");
   dialog.value = { name: "tools" };
   render(<Dialogs />);
@@ -197,7 +300,7 @@ test("Android tools in an unusual place can be used instead of a download", asyn
 });
 
 test("a failed download says why and can be tried again", async () => {
-  answer("offer", { packages: ["platform-tools"], size: 9_400_000, terms: "" });
+  answer("offer", { ...needed });
   vi.spyOn(api, "install").mockRejectedValue("The internet connection was lost. Try again to go on from there");
   dialog.value = { name: "tools" };
   render(<Dialogs />);
@@ -217,12 +320,18 @@ test("a new emulator has sensible values filled in, and asks before its download
     { id: "medium_phone", name: "Medium phone" },
   ]);
   answer("androidVersions", versions);
-  const offer = answer("offer", { packages: ["emulator", versions[0]?.image], size: 2_255_000_000, terms: "Terms" });
+  const offer = answer("offer", {
+    packages: ["emulator", versions[0]?.image],
+    size: 2_255_000_000,
+    terms: "Terms",
+    parts: [part("platform-tools", "Platform tools", true), part("emulator", "Android Emulator", false, 400_000_000)],
+  });
   const install = answer("install", null);
   const create = answer("createEmulator", "Medium_phone_16");
   dialog.value = { name: "create" };
   render(<Dialogs />);
-  expect(await screen.findByText(/Android 16 is not on this computer yet. It is a 2\.\d+ GB download/)).toBeTruthy();
+  expect(await screen.findByText(/What needs installing is a 2\.\d+ GB download/)).toBeTruthy();
+  expect(rows()).toEqual(["Platform tools 36.0.0Already here", "Android EmulatorNeeds installing, 400 MB"]);
   const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
   expect(value("Name")).toBe("Medium phone 16");
   expect([value("Phone model"), value("RAM"), value("Storage")]).toEqual(["medium_phone", "2", "6"]);

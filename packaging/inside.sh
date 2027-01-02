@@ -24,7 +24,8 @@ case " $ID ${ID_LIKE:-} " in
     zypper -n install ${install#zypper install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-1-daemon procps dejavu-fonts
     ;;
   *" fedora "*)
-    dnf install -y ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng dejavu-sans-fonts
+    # Leaves a server that hardly answers for the next one.
+    dnf install -y --setopt=minrate=200k --setopt=timeout=15 --setopt=max_parallel_downloads=10 ${install#dnf install } xorg-x11-server-Xvfb xdotool ImageMagick dbus-daemon procps-ng dejavu-sans-fonts
     ;;
   *" arch "*)
     pacman -Syu --noconfirm ${install#pacman -S } xorg-server-xvfb xdotool imagemagick dbus procps-ng ttf-dejavu

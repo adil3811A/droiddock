@@ -1,7 +1,7 @@
 // The start screen: emulators on the left, phones on the right.
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
-import { api, type Device } from "../api";
+import { useEffect, useState } from "preact/hooks";
+import { api, type Device, type Tools } from "../api";
 import { description, size } from "../format";
 import { attempt, type Dialog, devices, dialog, newVersion, showTab, state } from "../store";
 import { Button, DeviceStatus, IconButton, useDismiss } from "../ui";
@@ -9,6 +9,41 @@ import { Button, DeviceStatus, IconButton, useDismiss } from "../ui";
 const open = (next: Dialog) => {
   dialog.value = next;
 };
+
+/** Once: which Android tools were here already, and which are not. */
+function FoundTools() {
+  const [tools, setTools] = useState<Tools | null>(null);
+  useEffect(() => {
+    api.tools(false).then(setTools, () => {});
+  }, []);
+  if (!tools?.found) return null;
+  const names = (installed: boolean) =>
+    tools.parts
+      .filter((p) => p.installed === installed)
+      .map((p) => p.name)
+      .join(", ");
+  return (
+    <div class="notice">
+      <span>
+        {`Android tools found in ${tools.folder}.`}
+        <br />
+        <strong>Already here:</strong> {names(true)}.
+        {names(false) && (
+          <>
+            <br />
+            <strong>Needs installing for emulators:</strong> {names(false)}.
+          </>
+        )}
+      </span>
+      <div class="setting-acts">
+        <Button onClick={() => attempt(api.toolsSeen())}>OK</Button>
+        <Button kind="primary" onClick={() => open({ name: "tools" })}>
+          See the list
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export function StartScreen() {
   const all = devices.value;
@@ -29,6 +64,7 @@ export function StartScreen() {
           </Button>
         </p>
       )}
+      {!needsTools && !state.value?.settings.toolsSeen && <FoundTools />}
       {newVersion.value && (
         <p class="notice">
           <span>{`DroidDock ${newVersion.value.version} is ready. It is installed only if you agree.`}</span>
