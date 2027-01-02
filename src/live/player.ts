@@ -7,6 +7,11 @@ const FULL = 2;
 const CHANGE = 3;
 const ENDED = 4;
 
+/** A decoder that took this many pictures, for this long, and gave none back
+ * does not work, even if it reports no error. */
+const ENOUGH = 10;
+const PATIENCE = 4000;
+
 export interface PlayerEvents {
   onSize(width: number, height: number): void;
   /** The first picture is on the canvas. */
@@ -29,6 +34,10 @@ export class Player {
   private needsFull = true;
   private started = false;
   private closed = false;
+  private size = { width: 0, height: 0 };
+  private firstAt = 0;
+  private taken = 0;
+  private works = false;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -40,11 +49,14 @@ export class Player {
     const view = new DataView(data);
     switch (view.getUint8(0)) {
       case SIZE:
-        this.events.onSize(view.getUint32(1), view.getUint32(5));
+        this.size = { width: view.getUint32(1), height: view.getUint32(5) };
+        this.events.onSize(this.size.width, this.size.height);
         break;
-      case CODEC:
-        this.configure(new TextDecoder().decode(new Uint8Array(data, 1)));
+      case CODEC: {
+        const end = new Uint8Array(data).indexOf(0, 1);
+        this.configure(new TextDecoder().decode(new Uint8Array(data, 1, end - 1)), data.slice(end + 1));
         break;
+      }
       case FULL:
       case CHANGE:
         this.decode(view.getUint8(0) === FULL, Number(view.getBigUint64(1)), new Uint8Array(data, 9));
@@ -55,7 +67,7 @@ export class Player {
     }
   }
 
-  private configure(codec: string) {
+  private configure(codec: string, description: ArrayBuffer) {
     this.needsFull = true;
     if (!this.decoder || this.decoder.state === "closed") {
       this.decoder = new VideoDecoder({
@@ -64,7 +76,15 @@ export class Player {
       });
     }
     try {
-      this.decoder.configure({ codec, optimizeForLatency: true });
+      // Some decoders refuse a video without its size or its description:
+      // Intel's for VP8, and OpenH264 for H.264.
+      this.decoder.configure({
+        codec,
+        codedWidth: this.size.width,
+        codedHeight: this.size.height,
+        ...(description.byteLength > 0 && { description }),
+        optimizeForLatency: true,
+      });
     } catch (error) {
       this.fail(String(error));
     }
@@ -75,7 +95,13 @@ export class Player {
     if (this.needsFull && !full) return;
     this.needsFull = false;
     this.arrived += 1;
-    this.sentAt.set(timestamp, performance.now());
+    const now = performance.now();
+    this.sentAt.set(timestamp, now);
+    if (!this.works) {
+      this.firstAt ||= now;
+      this.taken += 1;
+      if (this.taken > ENOUGH && now - this.firstAt > PATIENCE) return this.fail("no picture came out");
+    }
     try {
       this.decoder.decode(new EncodedVideoChunk({ type: full ? "key" : "delta", timestamp, data }));
     } catch (error) {
@@ -85,6 +111,7 @@ export class Player {
 
   private show(frame: VideoFrame) {
     if (this.closed) return frame.close();
+    this.works = true;
     // Only the newest picture matters. An older one that is still waiting
     // would just add delay.
     if (this.waiting) {

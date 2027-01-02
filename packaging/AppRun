@@ -11,7 +11,7 @@ has() {
 if ! has libwebkit2gtk-4.1.so.0; then
   . /etc/os-release 2>/dev/null
   case " $ID $ID_LIKE " in
-    *" fedora "* | *" rhel "*) how="sudo dnf install webkit2gtk4.1 gstreamer1-plugins-good" ;;
+    *" fedora "* | *" rhel "*) how="sudo dnf install webkit2gtk4.1 gstreamer1-plugins-good gstreamer1-plugin-openh264" ;;
     *" debian "* | *" ubuntu "*) how="sudo apt install libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav" ;;
     *" arch "*) how="sudo pacman -S webkit2gtk-4.1 gst-plugins-good gst-libav" ;;
     *suse*) how="sudo zypper install libwebkit2gtk-4_1-0 gstreamer-plugins-good" ;;

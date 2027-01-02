@@ -17,7 +17,9 @@ async fn main() -> std::io::Result<()> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let port = arguments.first().and_then(|p| p.parse().ok()).unwrap_or(5040);
     let adb = FakeAdb::start_at(port).await?;
-    if let Some(file) = arguments.get(1) {
+    // More files, such as screen.ivf after screen.h264, add more kinds of video.
+    let more = arguments.iter().skip(4).filter(|a| a.ends_with(".ivf") || a.ends_with(".h264"));
+    for file in arguments.get(1).into_iter().chain(more) {
         let data = std::fs::read(file)?;
         let size = arguments.get(2).and_then(|s| s.split_once('x')).unwrap_or(("540", "1200"));
         let (width, height) = (size.0.parse().unwrap_or(540), size.1.parse().unwrap_or(1200));
@@ -27,9 +29,6 @@ async fn main() -> std::io::Result<()> {
             false => Video::from_h264(&data, width, height, fps),
         };
         video.still = arguments.iter().any(|a| a == "still");
-        if video.vp8 {
-            adb.refuse_codec("h264");
-        }
         adb.play(video);
     }
     // "later" leaves time to open DroidDock first, which then shows the phone.

@@ -74,11 +74,7 @@ impl Recorder {
         if self.frames.is_empty() && !key {
             return Ok(());
         }
-        let mut sample = Vec::with_capacity(data.len() + 16);
-        for unit in h264::units(data).into_iter().filter(|u| !matches!(h264::kind(u), h264::SPS | h264::PPS)) {
-            sample.extend((unit.len() as u32).to_be_bytes());
-            sample.extend(unit);
-        }
+        let sample = h264::with_lengths(data);
         if sample.is_empty() {
             return Ok(());
         }
@@ -106,9 +102,7 @@ impl Recorder {
     }
 
     fn index(&self, end: u64) -> Result<Vec<u8>> {
-        let units = h264::units(&self.config);
-        let find = |kind| units.iter().find(|u| h264::kind(u) == kind).copied();
-        let (sps, pps) = find(h264::SPS).zip(find(h264::PPS)).context("The recording could not be completed")?;
+        let description = h264::description(&self.config).context("The recording could not be completed")?;
         let first = self.frames[0].time;
         let ticks = |micros: u64| micros * u64::from(TIMESCALE) / 1_000_000;
         let mut times: Vec<u64> = self.frames.iter().map(|f| ticks(f.time.saturating_sub(first))).collect();
@@ -155,14 +149,7 @@ impl Recorder {
                                     b.extend(1u16.to_be_bytes());
                                     b.extend([0; 32]);
                                     b.extend([0, 24, 0xff, 0xff]);
-                                    boxed(b, b"avcC", |b| {
-                                        b.extend([1, sps[1], sps[2], sps[3], 0xff, 0xe1]);
-                                        b.extend((sps.len() as u16).to_be_bytes());
-                                        b.extend(sps);
-                                        b.push(1);
-                                        b.extend((pps.len() as u16).to_be_bytes());
-                                        b.extend(pps);
-                                    });
+                                    boxed(b, b"avcC", |b| b.extend(&description));
                                 });
                             });
                             boxed(b, b"stts", |b| {

@@ -303,7 +303,7 @@ fn video_players(system: &str) -> Option<&'static str> {
     };
     [
         ("debian", "sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav"),
-        ("fedora", "sudo dnf install gstreamer1-plugins-good"),
+        ("fedora", "sudo dnf install gstreamer1-plugins-good gstreamer1-plugin-openh264"),
         ("arch", "sudo pacman -S gst-plugins-good gst-libav"),
         ("suse", "sudo zypper install gstreamer-plugins-good"),
     ]

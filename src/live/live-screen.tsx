@@ -19,6 +19,8 @@ interface Stream {
   picture: { width: number; height: number };
 }
 
+const CANNOT_PLAY = "This computer could not play the video from the device.";
+const CODEC_NAMES: Record<Codec, string> = { h264: "H.264", vp8: "VP8" };
 const USUAL = { width: 1080, height: 2400 };
 
 /** The picture is asked for at about the size it is shown, never larger. */
@@ -60,6 +62,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
     let next: Stream | null = null;
     const pace = new Pace();
     let codecs: Codec[] = [];
+    const reasons: string[] = [];
 
     const close = (stream: Stream | null) => {
       if (!stream) return;
@@ -119,22 +122,24 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
           drop();
           again(800);
         },
-        onFail: () => {
+        onFail: (reason) => {
           // This computer cannot play it after all. Try the other kind.
           drop();
+          reasons.push(`${CODEC_NAMES[codec]}: ${reason}`);
           codecs = codecs.slice(1);
           if (codecs.length > 0) again(0);
-          else setProblem("This computer could not play the video from the device.");
+          else setProblem([CANNOT_PLAY, ...reasons].join("\n"));
         },
       });
       stream.id = api.openScreen(device.id, stream.size, stream.fps, codec, (data) => stream.player.push(data));
       stream.id.catch((error) => {
         drop();
+        reasons.push(`${CODEC_NAMES[codec]}: ${errorText(error)}`);
         if (codecs.length > 1) {
           codecs = codecs.slice(1);
           again(0);
         } else if (!live.current) {
-          setProblem(errorText(error));
+          setProblem(reasons.length > 1 ? [CANNOT_PLAY, ...reasons].join("\n") : errorText(error));
         }
       });
     };
@@ -142,7 +147,7 @@ export function LiveScreen({ device, frameRate, room, send }: Props) {
     playable().then((found) => {
       codecs = found;
       if (found.length === 0) {
-        api.videoHelp().then(setProblem, () => setProblem("This computer could not play the video from the device."));
+        api.videoHelp().then(setProblem, () => setProblem(CANNOT_PLAY));
       }
       open();
     });

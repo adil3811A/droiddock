@@ -9,7 +9,7 @@ const players = vi.hoisted(() => [] as PlayerEvents[]);
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null), Channel: class {} }));
 vi.mock("./player", async (original) => ({
   ...(await original<object>()),
-  playable: async () => ["h264"],
+  playable: async () => ["h264", "vp8"],
   Player: class {
     constructor(_: unknown, events: PlayerEvents) {
       players.push(events);
@@ -24,6 +24,7 @@ vi.mock("./player", async (original) => ({
 
 afterEach(() => {
   cleanup();
+  players.length = 0;
   vi.restoreAllMocks();
 });
 
@@ -61,4 +62,20 @@ test("a click goes to the picture that shows, in that picture's size, while anot
     [2, 900],
     [2, 900],
   ]);
+});
+
+test("tries the other kind of video when one fails, and says why when none works", async () => {
+  const open = vi.spyOn(api, "openScreen").mockImplementation((async () => 1) as never);
+  const view = render(
+    <LiveScreen device={device} frameRate="60" send={{ current: () => {} }} room={{ width: 400, height: 800 }} />,
+  );
+  await waitFor(() => expect(players).toHaveLength(1));
+  await act(() => players[0]?.onFail("Decode error"));
+  await waitFor(() => expect(players).toHaveLength(2));
+  expect(open.mock.calls.map((call) => call[3])).toEqual(["h264", "vp8"]);
+  expect(view.container.textContent).not.toContain("could not play");
+  await act(() => players[1]?.onFail("no picture came out"));
+  expect(view.container.textContent).toContain(
+    "This computer could not play the video from the device.\nH.264: Decode error\nVP8: no picture came out",
+  );
 });

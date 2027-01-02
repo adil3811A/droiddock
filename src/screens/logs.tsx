@@ -25,6 +25,10 @@ export function filterLogs(lines: LogLine[], search: string, errorsOnly: boolean
   );
 }
 
+/** The lines as plain text, one to a row. */
+export const logText = (lines: LogLine[]) =>
+  lines.map((l) => `${l.time} ${LEVEL[l.level]} ${l.tag}: ${l.text}`).join("\n");
+
 export function Logs({ device }: { device: Device }) {
   const [search, setSearch] = useState("");
   const [errorsOnly, setErrorsOnly] = useState(false);
@@ -32,6 +36,7 @@ export function Logs({ device }: { device: Device }) {
   const [rows, setRows] = useState(ROWS);
   const [atEnd, setAtEnd] = useState(true);
   const list = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     api.showAllLogs(device.id, everything).catch(() => {});
@@ -45,6 +50,15 @@ export function Logs({ device }: { device: Device }) {
   useLayoutEffect(() => {
     if (atEnd && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [shown, atEnd]);
+
+  const copyAll = async () => {
+    await attempt(
+      api.copy(logText(found)).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }),
+    );
+  };
 
   const onScroll = () => {
     const box = list.current;
@@ -84,6 +98,9 @@ export function Logs({ device }: { device: Device }) {
           <option value="app">This app</option>
           <option value="phone">{device.kind === "phone" ? "Whole phone" : "Whole emulator"}</option>
         </select>
+        <Button disabled={found.length === 0} onClick={copyAll}>
+          {copied ? "Copied" : "Copy all logs"}
+        </Button>
       </div>
       <div class="log-list" ref={list} onScroll={onScroll} tabIndex={0} role="log" aria-label="Logs">
         {shown.map((l) => (
