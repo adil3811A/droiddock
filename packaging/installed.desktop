@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DroidDock
+Comment=Use Android emulators and phones without Android Studio
+Exec=/usr/bin/droiddock
+Icon=droiddock
+Categories=Development;
+StartupWMClass=droiddock
+Terminal=false

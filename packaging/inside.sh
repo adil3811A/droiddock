@@ -80,12 +80,26 @@ fi
 # Then a phone that can only send VP8.
 kill "$phone"; wait "$phone" 2> /dev/null || true
 phone /builds/screen.ivf
-look /out/vp8.png "$image"
+
+# From here on the terminal command is switched on, as in the settings. Its
+# folder comes first, as on Fedora, so a menu can find it before the program.
+terminal_command() {
+  mkdir -p "$HOME/.local/bin"
+  printf "#!/bin/sh\n# Added by DroidDock\nexec '%s' command \"\$@\"\n" "$1" > "$HOME/.local/bin/droiddock"
+  chmod +x "$HOME/.local/bin/droiddock"
+}
+export PATH="$HOME/.local/bin:$PATH"
+terminal_command "$image"
+look /out/vp8.png droiddock
 case " $ID ${ID_LIKE:-} " in
   *suse*) zypper -n --no-gpg-checks install /builds/*.rpm ;;
   *" fedora "*) dnf install -y /builds/*.rpm ;;
   *" arch "*) exit 0 ;;
   *) apt-get install -y -qq /builds/*.deb ;;
 esac > /tmp/installed 2>&1 || { tail -30 /tmp/installed; exit 1; }
+terminal_command /usr/bin/droiddock
 droiddock devices
-look /out/package.png droiddock
+# Started the way the menu does it.
+entry=$(ls /usr/share/applications/*roid*ock.desktop)
+cat "$entry"
+look /out/package.png sh -c "$(sed -n 's/^Exec=//p' "$entry")"

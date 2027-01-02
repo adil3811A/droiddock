@@ -5,9 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>DroidDock</title>
+    <style>
+      #starting { margin: 48px auto; max-width: 560px; padding: 0 24px; font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; white-space: pre-line; animation: late 0.6s; }
+      @keyframes late { 0%, 99% { visibility: hidden; } }
+    </style>
+    <script src="/start.js"></script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div id="starting" role="status">DroidDock is starting…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

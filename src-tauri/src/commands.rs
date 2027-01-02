@@ -12,6 +12,7 @@ use droiddock_core::update::{NewVersion, Next};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
+use crate::opening::Opening;
 use crate::screen::Screens;
 use crate::shortcut;
 
@@ -23,6 +24,7 @@ fn ready(hub: Hubs, screens: State<Screens>, window: WebviewWindow) -> HubState 
     // After a crash of the page, nobody watches the earlier screens any more.
     screens.close_all();
     hub.show(None);
+    window.state::<Opening>().is_ready();
     window.show().ok();
     hub.state()
 }
