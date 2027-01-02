@@ -1,28 +1,22 @@
 // Which kinds of video does the web view of this system really play?
 import { spawn, execSync } from "node:child_process";
-import { createServer } from "node:http";
 import { readFileSync, readdirSync } from "node:fs";
 const sleep = (ms) => new Promise((d) => setTimeout(d, ms));
 const clips = readdirSync("/clips").filter((f) => !f.endsWith(".json"));
-createServer((q, a) => {
-  if (q.url === "/") { a.setHeader("content-type", "text/html"); return a.end("<title>x</title>"); }
-  a.end(readFileSync("/clips" + q.url));
-}).listen(8123, "127.0.0.1");
-const binary = execSync("ls /usr/libexec/webkit2gtk-4.1/MiniBrowser /usr/lib*/webkit2gtk-4.1/MiniBrowser /usr/libexec/webkitgtk-6.0/MiniBrowser 2>/dev/null | head -1").toString().trim();
-console.log("browser", binary);
-const d = spawn("WebKitWebDriver", ["--port=4777"], { stdio: "inherit" });
+const binary = "/usr/bin/droiddock";
+const d = spawn("WebKitWebDriver", ["--port=4777"], { stdio: "inherit", env: { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true", ANDROID_ADB_SERVER_PORT: "5799" } });
 await sleep(1000);
 const call = async (m, p, b) => { const r = await fetch("http://127.0.0.1:4777" + p, { method: m, body: b && JSON.stringify(b) }); const { value } = await r.json(); if (!r.ok) throw new Error(JSON.stringify(value)); return value; };
-const s = await call("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary, args: ["--automation"] } } } });
+const s = await call("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary, args: [] } } } });
 const at = `/session/${s.sessionId}`;
-await call("POST", `${at}/url`, { url: "http://127.0.0.1:8123/" });
+await sleep(2500);
 await call("POST", `${at}/timeouts`, { script: 60000 });
 console.log(await call("POST", `${at}/execute/sync`, { script: "return navigator.userAgent + ' ' + typeof VideoDecoder", args: [] }));
 const script = `
-const [file, hw, done] = arguments;
+const [file, hw, text, done] = arguments;
 (async () => {
   const out = { file, hw };
-  const data = new Uint8Array(await (await fetch("/" + file)).arrayBuffer());
+  const data = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
   const view = new DataView(data.buffer);
   let chunks = [], codec;
   if (file.endsWith(".ivf")) {
@@ -56,7 +50,10 @@ const [file, hw, done] = arguments;
   done(out);
 })().catch((e) => done({ file, broke: String(e) }));`;
 for (const file of clips) for (const hw of ["", "prefer-software"]) {
-  try { console.log(JSON.stringify(await call("POST", `${at}/execute/async`, { script, args: [file, hw] }))); }
+  try { console.log(JSON.stringify(await call("POST", `${at}/execute/async`, { script, args: [file, hw, readFileSync("/clips/" + file).toString("base64")] }))); }
   catch (e) { console.log(file, hw, "BROKE", String(e).slice(0, 300)); }
 }
+// Then the app's own live screen, with the pretend phone.
+await call("POST", `${at}/execute/sync`, { script: `[...document.querySelectorAll("button, a, [role=tab]")].find((b) => b.innerText.includes("Office phone"))?.click()`, args: [] });
+for (let i = 0; i < 5; i++) { await sleep(2500); console.log("APP", JSON.stringify(await call("POST", `${at}/execute/sync`, { script: `const c = document.querySelector("canvas"); return [document.querySelector(".phone-note")?.innerText ?? "no note", c?.width, c?.height]`, args: [] }))); }
 d.kill(); process.exit(0);
