@@ -1,29 +1,36 @@
-// The first start, on a computer without the Android tools.
+// The Android tools on this computer: what is here, and what is not. It opens
+// by itself as long as the tools that DroidDock cannot do without are missing.
 import { useEffect, useState } from "preact/hooks";
-import { api, type Offer } from "../api";
+import { api, type Offer, type Tools } from "../api";
 import { errorText, size } from "../format";
 import { dialog, download, state } from "../store";
 import { Button, DialogBox } from "../ui";
 import { DownloadBar, Terms } from "./download";
 import { ToolsFolder } from "./folder";
+import { Parts } from "./parts";
 
 const close = () => {
   dialog.value = null;
 };
 
 export function ToolsDialog() {
+  const [tools, setTools] = useState<Tools | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
   const ask = () => {
     setProblem("");
-    api.offer(false, null).then(
-      (found) => (found.packages.length === 0 ? close() : setOffer(found)),
-      (error) => setProblem(errorText(error)),
-    );
+    // What is here shows at once. The sizes of the rest come from Google.
+    const offered = api.offer(false, null);
+    api.tools(false).then(setTools, () => {});
+    offered.then(setOffer, (error) => setProblem(errorText(error)));
+    api.tools(true).then(setTools, () => {});
   };
   useEffect(ask, []);
+  useEffect(() => {
+    api.toolsSeen().catch(() => {});
+  }, []);
 
   const run = async () => {
     if (!offer) return;
@@ -39,18 +46,36 @@ export function ToolsDialog() {
     setBusy(false);
   };
 
+  // Ready for phones. What an emulator needs besides comes with the first one.
+  const ready = offer?.packages.length === 0;
+  const missing = tools?.parts.some((p) => !p.installed) ?? false;
+  const folder = tools?.folder ?? state.value?.toolsFolder;
+  const found = tools?.found ?? false;
   return (
-    <DialogBox title="Set up the Android tools" width={560} onClose={busy ? undefined : close}>
+    <DialogBox
+      title={ready || found ? "Android tools" : "Set up the Android tools"}
+      width={560}
+      onClose={busy ? undefined : close}
+    >
       <p class="dialog-text">
-        DroidDock talks to phones and emulators with Google’s Android tools. They are not on this computer yet.
+        {!tools
+          ? "Looking for Google’s Android tools on this computer."
+          : found
+            ? `Found in ${folder}. DroidDock uses what is there as it is: it does not download it again or change it.`
+            : ready
+              ? "DroidDock talks to phones with the Android tools that are running already."
+              : "DroidDock talks to phones and emulators with Google’s Android tools. They are not on this computer yet."}
       </p>
-      <p class="box">
-        {offer
-          ? `This is a ${size(offer.size)} download from Google. It goes into ${state.value?.toolsFolder}.`
-          : problem
-            ? "The download is not ready."
-            : "Asking Google how big the download is."}
-      </p>
+      {tools && <Parts parts={tools.parts} />}
+      {!ready && (
+        <p class="box">
+          {offer
+            ? `${offer.parts.map((p) => p.name).join(" and ") || "This"}: a ${size(offer.size)} download from Google. It goes into ${folder}.`
+            : problem
+              ? "The download is not ready."
+              : "Asking Google how big the download is."}
+        </p>
+      )}
       {offer && <Terms terms={offer.terms} />}
       {busy && <DownloadBar />}
       {problem && (
@@ -58,24 +83,49 @@ export function ToolsDialog() {
           {problem}
         </p>
       )}
-      {!busy && (
+      {!busy && !ready && (
         <details>
-          <summary>I have them already</summary>
+          <summary>{found ? "They are in another folder" : "I have them already"}</summary>
           <ToolsFolder now="" onDone={close} />
         </details>
       )}
-      <p class="hint">The emulator is a separate, larger download. DroidDock asks when you create your first one.</p>
+      {(missing || !ready) && (
+        <p class="hint">
+          {ready
+            ? "Phones work now. What is missing is for emulators. DroidDock downloads it when you create one, after your yes."
+            : "The emulator is a separate, larger download. DroidDock asks when you create your first one."}
+        </p>
+      )}
       {!busy && (
         <div class="dialog-acts">
-          <Button onClick={close}>Not now</Button>
-          {offer ? (
-            <Button kind="primary" onClick={run} data-first>
-              Accept and download
-            </Button>
+          {ready ? (
+            <>
+              {missing && (
+                <Button
+                  onClick={() => {
+                    dialog.value = { name: "create" };
+                  }}
+                >
+                  Create an emulator
+                </Button>
+              )}
+              <Button kind="primary" onClick={close} data-first>
+                {missing ? "OK" : "Done"}
+              </Button>
+            </>
           ) : (
-            <Button kind="primary" disabled={!problem} onClick={ask}>
-              Try again
-            </Button>
+            <>
+              <Button onClick={close}>Not now</Button>
+              {offer ? (
+                <Button kind="primary" onClick={run} data-first>
+                  Accept and download
+                </Button>
+              ) : (
+                <Button kind="primary" disabled={!problem} onClick={ask}>
+                  Try again
+                </Button>
+              )}
+            </>
           )}
         </div>
       )}

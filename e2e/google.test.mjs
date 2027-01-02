@@ -78,7 +78,11 @@ test("offers the missing Android tools, with the size, and gets them after a yes
 
 test("creates an emulator with the values that are filled in", async () => {
   await app.click("Create emulator");
-  await says("is not on this computer yet", 60);
+  await says("What needs installing is a", 60);
+  const rows = await app.run(`return [...document.querySelectorAll(".parts li")].map((row) => row.innerText)`);
+  assert.match(rows[0], /Platform tools [\d.]+\s+Already here/);
+  assert.match(rows[1], /Android Emulator\s+Needs installing, \d+ MB/);
+  assert.match(rows[2], /Android \d+\s+Needs installing, [\d.]+ [MG]B/);
   await picture("create");
   await app.click("Accept, download and create");
   await sleep(4000);
@@ -86,6 +90,10 @@ test("creates an emulator with the values that are filled in", async () => {
   await app.until(`!document.querySelector("[role=dialog]")`, 900);
   assert.equal(await app.run(`return document.querySelectorAll(".device").length`), 1);
   assert.match(command("devices"), /emulator .*off/);
+  await app.click("Create emulator");
+  await app.until(`document.querySelector("#version")?.selectedOptions[0]?.text.includes("already here")`, 60);
+  await app.until(`[...document.querySelectorAll("button")].some((b) => b.innerText === "Create" && !b.disabled)`);
+  await app.click("Cancel");
 });
 
 test("starts it and shows its live screen", async () => {

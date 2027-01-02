@@ -8,6 +8,7 @@ use droiddock_core::error::{Context, Error, Result};
 use droiddock_core::hub::{AndroidVersion, Hub, Offer, State as HubState};
 use droiddock_core::mirror::Codec;
 use droiddock_core::store::{FrameRate, Theme};
+use droiddock_core::tools::Tools;
 use droiddock_core::update::{NewVersion, Next};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -171,6 +172,16 @@ async fn use_real_location(hub: Hubs<'_>, id: String) -> Result<()> {
 #[tauri::command]
 async fn offer(hub: Hubs<'_>, for_emulator: bool, image: Option<String>) -> Result<Offer> {
     hub.offer(for_emulator, image.as_deref()).await
+}
+
+#[tauri::command]
+async fn tools(hub: Hubs<'_>, sizes: bool) -> Result<Tools> {
+    Ok(hub.tools(sizes).await)
+}
+
+#[tauri::command]
+fn tools_seen(hub: Hubs) -> Result<()> {
+    hub.tools_seen()
 }
 
 #[tauri::command]
@@ -342,6 +353,8 @@ pub fn all() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 
         set_location,
         use_real_location,
         offer,
+        tools,
+        tools_seen,
         install,
         stop_download,
         set_theme,

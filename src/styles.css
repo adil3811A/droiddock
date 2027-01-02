@@ -778,6 +778,37 @@ progress::-webkit-progress-value {
   border-top: 1px solid var(--line);
 }
 
+.setting-acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.parts li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+.parts li + li {
+  border-top: 1px solid var(--line);
+}
+
+.parts + .hint {
+  margin-top: 8px;
+}
+
 .setting .hint {
   margin-top: 4px;
   overflow-wrap: anywhere;

@@ -2,7 +2,7 @@
 // and in dark. Usage: node e2e/pictures.mjs <light|dark> <folder> <video.h264>
 import { closeSync, ftruncateSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { open, sleep } from "./driver.mjs";
+import { addSomeTools, open, sleep } from "./driver.mjs";
 
 const [theme = "light", folder = "pictures", video] = process.argv.slice(2);
 
@@ -39,13 +39,31 @@ function writeSparse(file, size) {
 }
 
 async function take(theme, ports) {
-  const app = await open({ video, ports, settings: { theme }, phones: PHONES, prepare: addEmulators });
+  const app = await open({
+    video,
+    ports,
+    settings: { theme },
+    phones: PHONES,
+    prepare: (home) => {
+      addEmulators(home);
+      addSomeTools(home);
+    },
+    env: { ANDROID_HOME: "", ANDROID_SDK_ROOT: "" },
+  });
   const picture = (name) => app.picture(join(folder, `${name}-${theme}.png`));
   try {
     await app.resize(1200, 760);
     await app.until(
       `document.querySelectorAll(".device").length === 6 && document.body.innerText.includes("2 connected")`,
     );
+    await app.until(`document.querySelector(".notice")`);
+    await sleep(300);
+    await picture("tools-found");
+    await app.click("See the list");
+    await app.until(`document.querySelectorAll(".parts li").length === 3`);
+    await sleep(1500);
+    await picture("tools");
+    await app.click("Close");
     await sleep(300);
     await picture("start");
     await app.click("More for Test phone 15");

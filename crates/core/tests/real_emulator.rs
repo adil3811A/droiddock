@@ -45,6 +45,9 @@ impl World {
             loop {
                 match self.events.recv().await {
                     Ok(event) => {
+                        if let Event::Notification(n) = &event {
+                            println!("({}: {})", n.title, n.text);
+                        }
                         if let Some(found) = pick(&event) {
                             return found;
                         }

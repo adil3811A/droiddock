@@ -78,7 +78,7 @@ Some phones also need their maker's USB driver on Windows. Wi-Fi needs none.
 
 ## First steps
 
-1. Open DroidDock. If Google's Android tools are not on your computer, it shows the size of the download and asks. If you already have them, it uses yours. If yours are in an unusual folder, click **I have them already** and write the folder.
+1. Open DroidDock. If Google's Android tools are not on your computer, it shows the size of the download and asks. If you already have some, for example from Android Studio, it shows where it found them, which ones are there and which still need installing. It uses what is there and downloads only the rest, after your yes. If yours are in an unusual folder, click **I have them already** and write the folder. You can see the list again in the settings.
 2. Get a device:
    - **A phone by USB.** Turn on USB debugging on the phone, plug it in, and tap **Allow** on the phone.
    - **A phone by Wi-Fi.** Click **Pair a phone**, and scan the QR code from the phone's **Wireless debugging** page.

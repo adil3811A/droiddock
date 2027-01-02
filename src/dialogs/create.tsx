@@ -4,6 +4,7 @@ import { errorText, size } from "../format";
 import { devices, dialog, download } from "../store";
 import { Button, DialogBox, Field } from "../ui";
 import { DownloadBar, Terms } from "./download";
+import { Parts } from "./parts";
 
 const close = () => {
   dialog.value = null;
@@ -76,7 +77,7 @@ export function CreateDialog() {
       if (mustDownload) {
         download.value = null;
         await api.install(offer.packages);
-        setOffer({ packages: [], size: 0, terms: "" });
+        setOffer({ packages: [], size: 0, terms: "", parts: [] });
       }
       await api.createEmulator({ name, model, image, ramGb, storageGb, quickStart });
       close();
@@ -115,7 +116,7 @@ export function CreateDialog() {
                 {versions.length === 0 && <option value="">{problem ? "Not loaded" : "Loading"}</option>}
                 {versions.map((v) => (
                   <option key={v.image} value={v.image}>
-                    {v.name}
+                    {v.installed ? `${v.name}, already here` : v.name}
                   </option>
                 ))}
               </select>
@@ -149,11 +150,12 @@ export function CreateDialog() {
           </label>
         </fieldset>
         {mustDownload && !busy && version && (
-          <p class="box">
-            {version.installed
-              ? `The Android Emulator is not on this computer yet. It is a ${size(offer.size)} download from Google.`
-              : `${version.name} is not on this computer yet. It is a ${size(offer.size)} download from Google.`}
-          </p>
+          <div>
+            <Parts parts={offer.parts} />
+            <p class="hint">
+              {`What needs installing is a ${size(offer.size)} download from Google. The rest is used as it is.`}
+            </p>
+          </div>
         )}
         {mustDownload && !busy && <Terms terms={offer.terms} />}
         {busy && mustDownload && <DownloadBar />}

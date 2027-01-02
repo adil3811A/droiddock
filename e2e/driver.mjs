@@ -8,6 +8,15 @@ import { join, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/** Some of Google's Android tools, as on a computer with Android Studio that
+ * never had an emulator. */
+export function addSomeTools(home) {
+  const tools = join(home, "Android/Sdk/platform-tools");
+  mkdirSync(tools, { recursive: true });
+  writeFileSync(join(tools, "source.properties"), "Pkg.Revision=36.0.0\n");
+  writeFileSync(join(tools, "adb"), "");
+}
+
 export async function open({
   video,
   size = "540x1200",

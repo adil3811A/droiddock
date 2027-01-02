@@ -24,7 +24,7 @@ const stateWith = (...devices: Device[]): HubEvent & State => ({
   type: "state",
   devices,
   notifications: [],
-  settings: { theme: "system", frameRate: "auto", toolsFolder: null, recentPlaces: [] },
+  settings: { theme: "system", frameRate: "auto", toolsFolder: null, toolsSeen: true, recentPlaces: [] },
   hasTools: true,
   hasEmulator: false,
   toolsFolder: "/sdk",

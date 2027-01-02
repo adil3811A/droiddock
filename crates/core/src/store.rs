@@ -35,6 +35,8 @@ pub struct Settings {
     pub frame_rate: FrameRate,
     /// Another folder with the Android tools, if not the usual one.
     pub tools_folder: Option<PathBuf>,
+    /// Whether the user saw which Android tools were here already.
+    pub tools_seen: bool,
     /// Places set before, newest first, as "latitude, longitude".
     pub recent_places: Vec<Place>,
 }

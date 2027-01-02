@@ -593,6 +593,48 @@ async fn an_emulator_goes_from_off_to_starting_to_running() {
     assert!(world.hub.state().devices.is_empty());
 }
 
+#[tokio::test]
+async fn tells_which_android_tools_are_here_without_touching_them() {
+    let world = World::new().await;
+    let sdk = world.dir.path().join("sdk");
+    let put = |place: &str, file: &str| {
+        std::fs::create_dir_all(sdk.join(place)).unwrap();
+        std::fs::write(sdk.join(place).join(file), "Pkg.Revision=36.0.0\n").unwrap();
+    };
+    let here = |tools: &droiddock_core::tools::Tools| -> Vec<(String, bool)> {
+        tools.parts.iter().skip(1).map(|p| (p.name.clone(), p.installed)).collect()
+    };
+    let missing = world.hub.tools(false).await;
+    assert_eq!(missing.folder, sdk);
+    assert_eq!(
+        here(&missing),
+        [("Android Emulator".to_string(), false), ("Android version for an emulator".to_string(), false)]
+    );
+
+    let ending = std::env::consts::EXE_SUFFIX;
+    put("platform-tools", "source.properties");
+    put("platform-tools", &format!("adb{ending}"));
+    put("emulator", "source.properties");
+    put("emulator", &format!("emulator{ending}"));
+    let kept =
+        format!("system-images;android-36;google_apis_playstore;{}", droiddock_core::repository::Host::this().abi());
+    put(&kept.replace(';', "/"), "source.properties");
+    let all = world.hub.tools(false).await;
+    assert!(all.found);
+    assert_eq!((all.parts[0].name.as_str(), all.parts[0].version.as_deref()), ("Platform tools", Some("36.0.0")));
+    assert_eq!(
+        here(&all),
+        [("Android Emulator".to_string(), true), ("Android 16, with Google Play".to_string(), true)]
+    );
+    // All of it is here, so an emulator needs no download and no internet.
+    let offer = world.hub.offer(true, Some(&kept)).await.unwrap();
+    assert!(offer.packages.is_empty() && offer.parts.iter().all(|p| p.installed), "{offer:?}");
+
+    assert!(!world.hub.state().settings.tools_seen);
+    world.hub.tools_seen().unwrap();
+    assert!(world.hub.state().settings.tools_seen);
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn says_why_an_emulator_did_not_start() {
