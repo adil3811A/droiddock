@@ -296,6 +296,26 @@ test("logs can be searched, and can show only errors", () => {
   expect(all).toHaveBeenLastCalledWith("PHONE", true);
 });
 
+test("copies every log line that the search and the filter leave, not only those drawn", async () => {
+  answer("showAllLogs", null);
+  const copy = answer("copy", null);
+  logs.value = [
+    line(0, "error", "No internet"),
+    ...Array.from({ length: 1000 }, (_, i) => line(i + 1, "info", `Item ${i}`)),
+  ];
+  render(<Logs device={phone} />);
+  fireEvent.click(button("Copy all logs"));
+  await waitFor(() => expect(button("Copied")).toBeTruthy());
+  const text = copy.mock.calls[0]?.[0] as string;
+  expect(text.split("\n")).toHaveLength(1001);
+  expect(text.startsWith("00:54:02 Error flutter: No internet\n00:54:02 Info flutter: Item 0\n")).toBe(true);
+  fireEvent.click(screen.getByLabelText("Errors only"));
+  fireEvent.click(button("Copied"));
+  expect(copy).toHaveBeenLastCalledWith("00:54:02 Error flutter: No internet");
+  fireEvent.input(screen.getByLabelText("Search logs"), { target: { value: "nothing like this" } });
+  expect(screen.getByText("No line matches.")).toBeTruthy();
+});
+
 test("an app can be pinned", () => {
   const pin = answer("pinApp", null);
   render(<PinButton device={phone} />);

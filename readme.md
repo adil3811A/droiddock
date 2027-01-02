@@ -58,7 +58,7 @@ DroidDock uses the web view of your system, WebKitGTK 4.1, and its video players
 | System | Command |
 | --- | --- |
 | Ubuntu, Debian | `sudo apt install libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav` |
-| Fedora | `sudo dnf install webkit2gtk4.1 gstreamer1-plugins-good` |
+| Fedora | `sudo dnf install webkit2gtk4.1 gstreamer1-plugins-good gstreamer1-plugin-openh264` |
 | Arch | `sudo pacman -S webkit2gtk-4.1 gst-plugins-good gst-libav` |
 | openSUSE | `sudo zypper install libwebkit2gtk-4_1-0 gstreamer-plugins-good` |
 

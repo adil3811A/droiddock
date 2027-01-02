@@ -51,6 +51,7 @@ Every line of the two requirements documents and every screen of the design is h
 | Claude can tap, type and take screenshots | Tested | Real app, on a real emulator |
 | Memory, CPU and logs follow the open app. One app can be pinned | Tested | `follows_the_open_app_unless_one_is_pinned` |
 | Logs show only the app at first. The whole phone is an option | Tested | `shows_only_the_apps_logs_until_asked_for_all`, real app |
+| One button copies all the logs that the search and filters leave | Tested | `screens.test.tsx` |
 | A crash shows a notification in the bottom right corner. Tapping it copies the error | Tested | `screens.test.tsx`, real app |
 | A separate section lists every notification | Tested | `screens.test.tsx` |
 
@@ -79,7 +80,7 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 
 | Requirement | State | How |
 | --- | --- | --- |
-| Linux, any distro | Tested on eight | Ubuntu 22.04, 24.04 and 26.04, Debian 12 and 13, Fedora, Arch, openSUSE. Systems without WebKitGTK 4.1, such as Ubuntu 20.04, cannot run it |
+| Linux, any distro | Tested on eight | Ubuntu 22.04, 24.04 and 26.04, Debian 12 and 13, Fedora, Arch, openSUSE, with a phone that sends H.264 and one that sends VP8. Systems without WebKitGTK 4.1, such as Ubuntu 20.04, cannot run it |
 | One AppImage file for most distros, without installing | Tested | `packaging/try-on.sh`. The system's web view has to be there. If not, DroidDock names the command to get it |
 | Works with any framework | Tested | `crash` and `logs` unit tests. It reads only from Android itself |
 
@@ -91,6 +92,7 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 | A stopped download continues where it stopped | Tested | `continues_after_an_interruption` |
 | One device's problem leaves the other tabs alone | Tested | `a_problem_with_one_device_leaves_the_others_alone` |
 | A set location is given back when the phone was unplugged, or DroidDock closes | Tested | `a_phone_unplugged_with_a_set_location…` |
+| If a video decoder says it works and then does not, the other kind of video is tried. If none works, the app says why | Tested | `player.test.ts`, `live-screen.test.tsx` |
 | If the page inside the window crashes, it comes back by itself | Tested on Linux | `e2e/window.mjs` |
 | An emulator that is only starting can be stopped, and closing DroidDock stops it too | Tested | `an_emulator_that_is_only_starting_can_be_stopped` |
 | Logs on display have a size limit | Tested | `never_keeps_more_than_its_limit`, `store.test.ts` |
