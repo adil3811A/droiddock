@@ -18,14 +18,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: build-linux-x86_64, path: builds, run-id: ${{ matrix.build }}, github-token: '${{ github.token }}' }
+        with: { name: build-linux-x86_64, path: builds, run-id: '${{ matrix.build }}', github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v4
-        with: { name: pretend-phone, path: builds, run-id: ${{ matrix.build }}, github-token: '${{ github.token }}' }
+        with: { name: pretend-phone, path: builds, run-id: '${{ matrix.build }}', github-token: '${{ github.token }}' }
       - run: chmod +x builds/fake-device
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: |
           mkdir clips; s=testsrc2=s=720x1600:r=30:d=1
           ffmpeg -loglevel error -f lavfi -i $s -c:v libx264 -profile:v baseline -pix_fmt yuv420p -bf 0 -g 60 -tune zerolatency clips/base.h264
-          ffmpeg -loglevel error -f lavfi -i $s -c:v libx264 -profile:v high -pix_fmt yuv420p -bf 0 -g 60 -x264-params slices=1 clips/high.h264
+          ffmpeg -loglevel error -f lavfi -i $s -c:v libx264 -profile:v high -pix_fmt yuv420p -bf 0 -g 60 -level 5.2 -x264-params slices=1 clips/high.h264
           ffmpeg -loglevel error -f lavfi -i $s -c:v libvpx -pix_fmt yuv420p -g 60 clips/a.ivf
           docker run --rm --shm-size 1g -v $PWD/clips:/clips:ro -v $PWD/builds:/builds:ro -v $PWD/experiment:/x:ro ${{ matrix.image }} bash /x/fedora.sh ${{ matrix.packages }}
