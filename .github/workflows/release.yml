@@ -2,7 +2,8 @@ name: Builds
 
 # Makes the files that people download, and tries them on many systems.
 #
-# Pushing a branch named release/<version> also puts them on a draft release.
+# "Run workflow" on main, or pushing a branch named release/<version>, also puts
+# them on a draft release, with its notes, once every test has passed.
 # A draft is not public. A person publishes it by hand, on GitHub.
 on:
   pull_request:
@@ -22,6 +23,12 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  tests:
+    name: All tests
+    # A pull request runs them on its own.
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/checks.yml
+
   linux:
     name: Build for Linux, ${{ matrix.arch }}
     # The oldest system with the web view DroidDock needs, so that the builds
@@ -128,13 +135,15 @@ jobs:
 
   draft:
     name: Put the files on a draft release
-    if: github.event_name == 'push'
-    needs: [linux, mac, windows, try]
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: [tests, linux, mac, windows, try]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # the notes come from the changes since the last release
       - uses: actions/download-artifact@v4
         with: { pattern: build-*, path: builds, merge-multiple: true }
       - run: packaging/draft.sh builds

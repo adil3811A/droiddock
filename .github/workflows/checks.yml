@@ -6,9 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # The builds run all of this too, before they fill a release.
+  workflow_call:
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

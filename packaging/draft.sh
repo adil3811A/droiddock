@@ -6,8 +6,8 @@
 set -euo pipefail
 version=$(node -p "require('./package.json').version")
 tag=v$version
-notes=release-notes/$version.md
-test -s "$notes"
+notes=$(mktemp)
+node packaging/notes.mjs "$1" > "$notes"
 state=$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || echo none)
 case $state in
   false) echo "$tag is public already. Give the next one a new version."; exit 1 ;;

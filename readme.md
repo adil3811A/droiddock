@@ -151,6 +151,15 @@ npm run test:app                # the real app with a pretend phone, on Linux
 
 Every change is tested on Linux, Mac and Windows, and with real Android emulators. [docs/requirements.md](docs/requirements.md) lists each requirement and how it is checked.
 
+### Release a new version
+
+1. In a pull request, set the new version in `package.json` and in `Cargo.toml`, such as `1.1.0`, and merge it.
+2. On GitHub, open **Actions**, then **Builds**, press **Run workflow**, and keep the branch `main`.
+3. The pipeline runs every test, makes the files for Linux, Mac and Windows, and opens the Linux ones on eight systems. If anything fails, it stops there.
+4. Then a draft appears under **Releases**, with the files and the release notes. Only people who can change this repository see it. Read it, and press **Publish release** when you are happy with it.
+
+The notes come from the pull requests that were merged since the last release: each one's title, and the paragraph in its description that starts with "After:". A pull request with the line "Release note: none" is left out. The steps to install and the known limits come from `release-notes/every-release.md`. To write what is new by hand, add `release-notes/<version>.md`.
+
 ### How it is made
 
 | Folder | What is in it |
@@ -160,6 +169,6 @@ Every change is tested on Linux, Mac and Windows, and with real Android emulator
 | `crates/core` | Everything that talks to devices, emulators and Google's server, in Rust |
 | `crates/fake-device` | The pretend phone for the tests |
 | `e2e` | Tests and pictures of the real app |
-| `packaging` | The AppImage, and the tests on other Linux systems |
+| `packaging` | The AppImage, the tests on other Linux systems, and the draft release with its notes |
 
 The live screen uses the server part of [scrcpy](https://github.com/Genymobile/scrcpy), under the Apache License 2.0. See [THIRD-PARTY.md](THIRD-PARTY.md).
