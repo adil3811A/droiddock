@@ -3,26 +3,26 @@ on:
   push:
     branches: [experiment/click]
 jobs:
-  evening:
-    name: Again ${{ matrix.run }}
+  fedora:
+    name: Fedora ${{ matrix.image }} ${{ matrix.packages }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        run: [1, 2, 3, 4, 5, 6]
+        image: ['fedora:latest', 'fedora:43']
+        packages:
+          - gstreamer1-plugins-good
+          - gstreamer1-plugins-good gstreamer1-plugin-openh264
+          - gstreamer1-plugins-good gstreamer1-plugin-openh264 cisco
+          - gstreamer1-plugins-good gstreamer1-plugin-openh264 gstreamer1-plugins-bad-free gstreamer1-plugins-ugly-free gstreamer1-plugin-libav
+          - gstreamer1-plugin-openh264
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - run: sudo apt-get install -y webkit2gtk-driver xvfb dbus-x11 openbox wmctrl gstreamer1.0-libav
-      - run: crates/core/tests/sample-app/build.sh "$ANDROID_HOME" "$RUNNER_TEMP/sample.apk"
-      - run: npm run build
-      - run: cargo build -p droiddock --features tauri/custom-protocol
-      - run: xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- node --test e2e/google.test.mjs
-        env:
-          SAMPLE_APP: ${{ runner.temp }}/sample.apk
-          VERBOSE: "1"
-          DROIDDOCK_VERBOSE: "1"
+          mkdir clips; s=testsrc2=s=720x1600:r=30:d=1
+          ffmpeg -loglevel error -f lavfi -i $s -c:v libx264 -profile:v baseline -pix_fmt yuv420p -bf 0 -g 60 -tune zerolatency clips/base.h264
+          ffmpeg -loglevel error -f lavfi -i $s -c:v libx264 -profile:v high -pix_fmt yuv420p -bf 0 -g 60 -x264-params slices=1 clips/high.h264
+          ffmpeg -loglevel error -f lavfi -i $s -c:v libvpx -pix_fmt yuv420p -g 60 clips/a.ivf
+          docker run --rm --shm-size 1g -v $PWD/clips:/clips:ro -v $PWD/experiment:/x:ro ${{ matrix.image }} bash /x/fedora.sh ${{ matrix.packages }}
