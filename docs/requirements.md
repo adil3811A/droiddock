@@ -93,6 +93,8 @@ Measured on Linux on a computer with 4 processor cores and no graphics card, wit
 | One device's problem leaves the other tabs alone | Tested | `a_problem_with_one_device_leaves_the_others_alone` |
 | A set location is given back when the phone was unplugged, or DroidDock closes | Tested | `a_phone_unplugged_with_a_set_location…` |
 | If a video decoder says it works and then does not, the other kind of video is tried. If none works, the app says why | Tested | `player.test.ts`, `live-screen.test.tsx` |
+| Opening DroidDock always shows a window, with the reason in it if it cannot start | Tested on Linux | `e2e/opening.mjs`: a page that never loads, and a web view that keeps crashing |
+| The icon opens the window with the terminal command switched on too | Tested | `packaging/inside.sh` on seven systems, `e2e/opening.mjs` |
 | If the page inside the window crashes, it comes back by itself | Tested on Linux | `e2e/window.mjs` |
 | An emulator that is only starting can be stopped, and closing DroidDock stops it too | Tested | `an_emulator_that_is_only_starting_can_be_stopped` |
 | Logs on display have a size limit | Tested | `never_keeps_more_than_its_limit`, `store.test.ts` |

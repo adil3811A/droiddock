@@ -26,10 +26,13 @@ tokio.workspace = true
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
+# A plain message for when the window cannot show one.
+rfd = { version = "0.18", default-features = false }
 
 # Tauri's own web view on Linux, to notice when its page crashes.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3.1"
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 
 [dev-dependencies]
 droiddock-fake-device = { path = "../crates/fake-device" }

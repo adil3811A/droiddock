@@ -22,6 +22,7 @@ use droiddock_core::view;
 const HELP: &str = "\
 DroidDock in the terminal: use Android emulators and phones.
 
+  droiddock                         Open the window, and show this list
   droiddock devices                 List emulators and phones
   droiddock start <emulator>        Start an emulator and wait until it is on
   droiddock stop <emulator>         Shut an emulator down
@@ -53,6 +54,11 @@ pub fn wants(arguments: &[String]) -> bool {
     first.is_some_and(|f| {
         f == "command" || NAMES.contains(&f) || ["help", "--help", "-h", "--version", "-V"].contains(&f)
     })
+}
+
+/// The terminal command with nothing after it.
+pub fn is_bare(arguments: &[String]) -> bool {
+    arguments == ["command"]
 }
 
 pub fn run(arguments: &[String]) -> i32 {

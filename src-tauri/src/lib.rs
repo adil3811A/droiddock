@@ -2,6 +2,7 @@
 
 pub mod cli;
 mod commands;
+mod opening;
 mod screen;
 pub mod shortcut;
 
@@ -25,7 +26,11 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             // Opened again while the last emulator still shuts down.
             app.state::<Ending>().open_again.store(true, Ordering::Relaxed);
+            if app.state::<Ending>().started.load(Ordering::Relaxed) {
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
+                window.show().ok();
                 window.unminimize().ok();
                 window.set_focus().ok();
             }
@@ -33,6 +38,7 @@ pub fn run() {
         .manage(hub.clone())
         .manage(screen::Screens::default())
         .manage(Ending::default())
+        .manage(opening::Opening::default())
         .invoke_handler(commands::all())
         .setup(move |app| {
             let run = hub.clone();
@@ -57,6 +63,7 @@ pub fn run() {
             });
             #[cfg(target_os = "linux")]
             open_page_again_after_a_crash(app);
+            tauri::async_runtime::spawn(opening::watch(app.handle().clone()));
             commands::use_theme(app.handle(), hub.state().settings.theme);
             Ok(())
         })
@@ -80,7 +87,7 @@ pub fn run() {
             }
         }),
         Err(e) => {
-            eprintln!("DroidDock could not open its window: {e}");
+            opening::tell(&format!("DroidDock could not open its window: {e}"));
             std::process::exit(1);
         }
     }
@@ -145,12 +152,15 @@ fn has_graphics_card() -> bool {
 #[cfg(target_os = "linux")]
 fn open_page_again_after_a_crash(app: &tauri::App) {
     use webkit2gtk::WebViewExt;
+    let handle = app.handle().clone();
     if let Some(window) = app.get_webview_window("main") {
         window
-            .with_webview(|view| {
-                view.inner().connect_web_process_terminated(|view, why| {
-                    eprintln!("The page stopped ({why:?}) and is opened again");
-                    view.reload();
+            .with_webview(move |view| {
+                view.inner().connect_web_process_terminated(move |view, why| {
+                    eprintln!("The page stopped ({why:?})");
+                    if opening::may_try_again(&handle, &format!("its web view stopped again and again ({why:?})")) {
+                        view.reload();
+                    }
                 });
             })
             .ok();

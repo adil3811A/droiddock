@@ -96,6 +96,7 @@ On the live screen, a right click is Back, and Ctrl+V pastes the computer's text
 In DroidDock's settings, click **Add it** next to **Terminal command**. Then you, or Claude in a terminal, can use the devices:
 
 ```
+droiddock                         Open the window, and show this list
 droiddock devices                 List emulators and phones
 droiddock start <emulator>        Start an emulator and wait until it is on
 droiddock stop <emulator>         Shut an emulator down
