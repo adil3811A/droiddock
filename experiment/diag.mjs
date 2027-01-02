@@ -34,7 +34,7 @@ const [file, hw, text, done] = arguments;
       else if (k === 1) chunks.push([false, new Uint8Array(b)]); }
   }
   out.codec = codec; out.sent = chunks.length;
-  const config = { codec, optimizeForLatency: true, ...(hw ? { hardwareAcceleration: hw } : {}) };
+  const config = { codec, optimizeForLatency: true, ...(hw ? { codedWidth: 720, codedHeight: 1600 } : {}) };
   try { out.supported = (await VideoDecoder.isConfigSupported(config)).supported; } catch (e) { out.supported = String(e); }
   let frames = 0, error = "", first, t = performance.now();
   try {
@@ -42,14 +42,14 @@ const [file, hw, text, done] = arguments;
       if (frames === 1) { try { const c = new OffscreenCanvas(8, 8), x = c.getContext("2d"); x.drawImage(f, 0, 0, 8, 8); out.pixel = [...x.getImageData(4, 4, 1, 1).data].join(","); } catch (e) { out.pixel = String(e); } } f.close(); }, error: (e) => { error ||= e.name + ": " + e.message; } });
     d.configure(config);
     chunks.forEach(([key, b], i) => { if (d.state === "configured") d.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: i * 33333, data: b })); });
-    await Promise.race([new Promise((r) => setTimeout(r, 4000)), (async () => { while (frames < chunks.length && !error) await new Promise((r) => setTimeout(r, 30)); })()]);
+    await Promise.race([new Promise((r) => setTimeout(r, 2500)), (async () => { while (frames < chunks.length && !error) await new Promise((r) => setTimeout(r, 30)); })()]);
     out.beforeFlush = frames;
-    if (d.state === "configured") await Promise.race([d.flush().catch((e) => { error ||= "flush " + e; }), new Promise((r) => setTimeout(r, 4000))]);
+    if (d.state === "configured") await Promise.race([d.flush().catch((e) => { error ||= "flush " + e; }), new Promise((r) => setTimeout(r, 2500))]);
   } catch (e) { error ||= "thrown " + e; }
   Object.assign(out, { frames, first, error });
   done(out);
 })().catch((e) => done({ file, broke: String(e) }));`;
-for (const file of clips) for (const hw of ["", "prefer-software"]) {
+for (const file of clips) for (const hw of ["", "size"]) {
   try { console.log(JSON.stringify(await call("POST", `${at}/execute/async`, { script, args: [file, hw, readFileSync("/clips/" + file).toString("base64")] }))); }
   catch (e) { console.log(file, hw, "BROKE", String(e).slice(0, 300)); }
 }
