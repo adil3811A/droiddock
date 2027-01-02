@@ -6,7 +6,7 @@ const clips = readdirSync("/clips").filter((f) => !f.endsWith(".json"));
 const binary = "/usr/bin/droiddock";
 const d = spawn("WebKitWebDriver", ["--port=4777"], { stdio: "inherit", env: { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true", ANDROID_ADB_SERVER_PORT: "5799" } });
 await sleep(1000);
-const call = async (m, p, b) => { const r = await fetch("http://127.0.0.1:4777" + p, { method: m, body: b && JSON.stringify(b) }); const { value } = await r.json(); if (!r.ok) throw new Error(JSON.stringify(value)); return value; };
+const call = async (m, p, b) => { const r = await fetch("http://127.0.0.1:4777" + p, { method: m, headers: { 'content-type': 'application/json' }, body: b && JSON.stringify(b) }); const { value } = await r.json(); if (!r.ok) throw new Error(JSON.stringify(value)); return value; };
 const s = await call("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary, args: [] } } } });
 const at = `/session/${s.sessionId}`;
 await sleep(2500);

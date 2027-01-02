@@ -4,22 +4,23 @@ on:
     branches: [experiment/click]
 jobs:
   fedora:
-    name: Fedora ${{ matrix.image }} ${{ matrix.packages }}
+    name: ${{ matrix.build }} ${{ matrix.image }} ${{ matrix.packages }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         image: ['fedora:latest']
+        build: [53219473500, 53251162482]
         packages:
           - gstreamer1-plugins-good gstreamer1-plugin-openh264 gstreamer1-plugin-libav cisco
     permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: build-linux-x86_64, path: builds, run-id: 53219473500, github-token: '${{ github.token }}' }
+        with: { name: build-linux-x86_64, path: builds, run-id: ${{ matrix.build }}, github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v4
-        with: { name: pretend-phone, path: builds, run-id: 53219473500, github-token: '${{ github.token }}' }
+        with: { name: pretend-phone, path: builds, run-id: ${{ matrix.build }}, github-token: '${{ github.token }}' }
       - run: chmod +x builds/fake-device
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: |
