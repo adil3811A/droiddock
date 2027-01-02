@@ -1,0 +1,140 @@
+name: Builds
+
+# Makes the files that people download, and tries them on many systems.
+#
+# Pushing a branch named release/<version> also puts them on a draft release.
+# A draft is not public. A person publishes it by hand, on GitHub.
+on:
+  pull_request:
+    paths: [packaging/**, src-tauri/**, Cargo.toml, .github/workflows/release.yml]
+  push:
+    branches: [release/**]
+  workflow_dispatch:
+
+concurrency:
+  group: builds-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Build for Linux, ${{ matrix.arch }}
+    # The oldest system with the web view DroidDock needs, so that the builds
+    # also run on every newer one.
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, os: ubuntu-22.04 }
+          - { arch: aarch64, os: ubuntu-22.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: sudo apt-get install -y squashfs-tools ffmpeg
+      - run: npx tauri build --bundles deb,rpm
+      - run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p builds
+          packaging/appimage.sh target/release/droiddock "$version" builds
+          cp target/release/bundle/deb/*.deb target/release/bundle/rpm/*.rpm builds/
+          packaging/small-enough.sh builds
+      - uses: actions/upload-artifact@v4
+        with: { name: 'build-linux-${{ matrix.arch }}', path: builds, if-no-files-found: error }
+      - if: matrix.arch == 'x86_64'
+        run: |
+          cargo build -p droiddock-fake-device
+          mkdir pretend && cp target/debug/droiddock-fake-device pretend/fake-device
+          ffmpeg -loglevel error -f lavfi -i color=c=0x0B9464:s=540x1200:r=30:d=4 -c:v libvpx -g 60 pretend/screen.ivf
+      - if: matrix.arch == 'x86_64'
+        uses: actions/upload-artifact@v4
+        with: { name: pretend-phone, path: pretend }
+
+  mac:
+    name: Build for Mac
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - name: Try the app
+        run: |
+          app=target/universal-apple-darwin/release/bundle/macos/DroidDock.app
+          codesign --verify --deep "$app"
+          lipo -info "$app/Contents/MacOS/droiddock"
+          "$app/Contents/MacOS/droiddock" --help
+          cargo build -p droiddock-fake-device
+          node e2e/window.mjs "$app/Contents/MacOS/droiddock"
+      - run: mkdir builds && cp target/universal-apple-darwin/release/bundle/dmg/*.dmg builds/ && packaging/small-enough.sh builds
+      - uses: actions/upload-artifact@v4
+        with: { name: build-mac, path: builds, if-no-files-found: error }
+
+  windows:
+    name: Build for Windows
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npx tauri build --bundles nsis
+      - name: Install and try it
+        run: |
+          mkdir builds && cp target/release/bundle/nsis/*-setup.exe builds/
+          packaging/small-enough.sh builds
+          MSYS_NO_PATHCONV=1 builds/*-setup.exe /S
+          "$LOCALAPPDATA/DroidDock/droiddock.exe" --help
+          cargo build -p droiddock-fake-device
+          node e2e/window.mjs "$LOCALAPPDATA/DroidDock/droiddock.exe"
+      - uses: actions/upload-artifact@v4
+        with: { name: build-windows, path: builds, if-no-files-found: error }
+
+  try:
+    name: Try on ${{ matrix.image }}
+    needs: linux
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
+          - debian:12
+          - debian:13
+          - fedora:latest
+          - archlinux:latest
+          - opensuse/tumbleweed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: build-linux-x86_64, path: builds }
+      - uses: actions/download-artifact@v4
+        with: { name: pretend-phone, path: builds }
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick tesseract-ocr
+      - run: chmod +x builds/fake-device builds/*.AppImage && packaging/try-on.sh ${{ matrix.image }} builds pictures
+      - run: echo "name=$(echo '${{ matrix.image }}' | tr ':/' '--')" >> "$GITHUB_OUTPUT"
+        id: image
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ steps.image.outputs.name }}', path: pictures }
+
+  draft:
+    name: Put the files on a draft release
+    if: github.event_name == 'push'
+    needs: [linux, mac, windows, try]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: build-*, path: builds, merge-multiple: true }
+      - run: packaging/draft.sh builds
+        env:
+          GH_TOKEN: ${{ github.token }}

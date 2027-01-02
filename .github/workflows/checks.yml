@@ -1,0 +1,123 @@
+name: Checks
+
+# Every change is tested on Linux, Mac and Windows before it is merged.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-22.04 }
+          - { name: Mac, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # Each check runs even if an earlier one failed, to show every problem at once.
+      - run: npm run check
+      - run: npm test
+        if: ${{ !cancelled() }}
+      - run: npm run build
+        if: ${{ !cancelled() }}
+      - run: cargo fmt --all --check
+        if: ${{ !cancelled() }}
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
+      - run: cargo test --workspace
+        if: ${{ !cancelled() }}
+
+  app:
+    name: Use the real app with a pretend phone
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: sudo apt-get install -y webkit2gtk-driver xvfb dbus-x11 adb ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-bad
+      - run: npm run build
+      - run: cargo build -p droiddock --features tauri/custom-protocol && cargo build -p droiddock-fake-device
+      - run: npm run test:app
+      - run: xvfb-run -a dbus-run-session -- node e2e/window.mjs target/debug/droiddock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: test-results
+
+  emulator:
+    name: Use a real emulator, Android API ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Allow the virtual machine feature (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: crates/core/tests/sample-app/build.sh "$ANDROID_HOME" "$RUNNER_TEMP/sample.apk"
+      - name: From Google's download to shutting down
+        run: cargo test -p droiddock-core --test real_emulator -- --nocapture
+        env:
+          DROIDDOCK_REAL_EMULATOR: ${{ matrix.api }}
+          DROIDDOCK_SAMPLE_APP: ${{ runner.temp }}/sample.apk
+          # An empty folder, so that DroidDock's own download is tested.
+          ANDROID_HOME: ${{ runner.temp }}/android
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android
+      - name: Look at the recording
+        if: always()
+        run: |
+          sudo apt-get install -y ffmpeg > /dev/null
+          ls -la ~/Videos/DroidDock ~/Pictures/DroidDock ~/DroidDock 2>/dev/null || true
+          for file in $(find ~ -maxdepth 3 -path '*DroidDock*' -name '*.mp4'); do ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration "$file"; mkdir -p test-results; cp "$file" test-results/; done
+          find ~ -maxdepth 3 -path '*DroidDock*' -name '*.png' -exec cp {} test-results/ \; || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-${{ matrix.api }}
+          path: test-results
+
+  first-evening:
+    name: Use the real app with a real emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Allow the virtual machine feature (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get install -y webkit2gtk-driver xvfb dbus-x11 openbox wmctrl gstreamer1.0-libav
+      - run: crates/core/tests/sample-app/build.sh "$ANDROID_HOME" "$RUNNER_TEMP/sample.apk"
+      - run: npm run build
+      - run: cargo build -p droiddock --features tauri/custom-protocol
+      - run: xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- node --test e2e/google.test.mjs
+        env:
+          SAMPLE_APP: ${{ runner.temp }}/sample.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-real
+          path: test-results

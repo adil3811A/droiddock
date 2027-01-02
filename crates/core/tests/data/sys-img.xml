@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sys-img:sdk-sys-img xmlns:sys-img="http://schemas.android.com/sdk/android/repo/sys-img2/03" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <license id="android-sdk-license" type="text">Terms and Conditions
+Be good.</license>
+  <channel id="channel-0">stable</channel>
+  <remotePackage path="system-images;android-28;google_apis;x86_64">
+    <type-details xsi:type="sys-img:sysImgDetailsType"><api-level>28</api-level><base-extension>true</base-extension><tag><id>google_apis</id><display>Google APIs</display></tag><vendor><id>google</id><display>Google Inc.</display></vendor><abi>x86_64</abi></type-details>
+    <revision><major>9</major></revision>
+    <display-name>Google APIs x86_64 System Image</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives><archive><complete><size>1500000000</size><checksum type="sha1">289</checksum><url>x86_64-28_r09.zip</url></complete></archive></archives>
+  </remotePackage>
+  <remotePackage path="system-images;android-35;google_apis_ps16k;x86_64">
+    <type-details xsi:type="sys-img:sysImgDetailsType"><api-level>35</api-level><base-extension>true</base-extension><tag><id>google_apis_ps16k</id><display>Google APIs</display></tag><vendor><id>google</id><display>Google Inc.</display></vendor><abi>x86_64</abi></type-details>
+    <revision><major>9</major></revision>
+    <display-name>Google APIs x86_64 System Image</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives><archive><complete><size>1500000000</size><checksum type="sha1">359</checksum><url>x86_64-35_r09.zip</url></complete></archive></archives>
+  </remotePackage>
+  <remotePackage path="system-images;android-35;google_apis;x86_64">
+    <type-details xsi:type="sys-img:sysImgDetailsType"><api-level>35</api-level><base-extension>true</base-extension><tag><id>google_apis</id><display>Google APIs</display></tag><vendor><id>google</id><display>Google Inc.</display></vendor><abi>x86_64</abi></type-details>
+    <revision><major>9</major></revision>
+    <display-name>Google APIs x86_64 System Image</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives><archive><complete><size>1500000000</size><checksum type="sha1">359</checksum><url>x86_64-35_r09.zip</url></complete></archive></archives>
+  </remotePackage>
+  <remotePackage path="system-images;android-35;google_apis;arm64-v8a">
+    <type-details xsi:type="sys-img:sysImgDetailsType"><api-level>35</api-level><base-extension>true</base-extension><tag><id>google_apis</id><display>Google APIs</display></tag><vendor><id>google</id><display>Google Inc.</display></vendor><abi>arm64-v8a</abi></type-details>
+    <revision><major>9</major></revision>
+    <display-name>Google APIs arm64-v8a System Image</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives><archive><complete><size>1500000000</size><checksum type="sha1">359</checksum><url>arm64-v8a-35_r09.zip</url></complete></archive></archives>
+  </remotePackage>
+  <remotePackage path="system-images;android-36;google_apis;x86_64">
+    <type-details xsi:type="sys-img:sysImgDetailsType"><api-level>36</api-level><base-extension>true</base-extension><tag><id>google_apis</id><display>Google APIs</display></tag><vendor><id>google</id><display>Google Inc.</display></vendor><abi>x86_64</abi></type-details>
+    <revision><major>7</major></revision>
+    <display-name>Google APIs x86_64 System Image</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives><archive><complete><size>1500000000</size><checksum type="sha1">367</checksum><url>x86_64-36_r07.zip</url></complete></archive></archives>
+  </remotePackage>
+  <remotePackage path="system-images;android-Cinnamon;google_apis;x86_64">
+    <type-details xsi:type="sys-img:sysImgDetailsType"><api-level>36</api-level><codename>Cinnamon</codename><base-extension>true</base-extension><tag><id>google_apis</id><display>Google APIs</display></tag><vendor><id>google</id><display>Google Inc.</display></vendor><abi>x86_64</abi></type-details>
+    <revision><major>1</major></revision>
+    <display-name>Google APIs x86_64 System Image</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives><archive><complete><size>1500000000</size><checksum type="sha1">361</checksum><url>x86_64-36_r01.zip</url></complete></archive></archives>
+  </remotePackage>
+</sys-img:sdk-sys-img>

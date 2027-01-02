@@ -1,0 +1,29 @@
+{
+  "name": "droiddock",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "check": "tsc --noEmit && biome check .",
+    "tauri": "tauri",
+    "test:app": "xvfb-run -a -s \"-screen 0 1400x1000x24\" dbus-run-session -- node --test e2e/app.test.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@preact/preset-vite": "^2.10.6",
+    "@tauri-apps/cli": "^2.13.1",
+    "@testing-library/preact": "^3.2.6",
+    "happy-dom": "^21.0.4",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "@tauri-apps/api": "^2.13.0",
+    "preact": "^11.3.0"
+  }
+}

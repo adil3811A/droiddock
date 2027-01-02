@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What DroidDock's own window may use. It loads no outside pages.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

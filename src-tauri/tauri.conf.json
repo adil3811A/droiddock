@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DroidDock",
+  "identifier": "dev.droiddock.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "DroidDock",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 480,
+        "minHeight": 480,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "shortDescription": "Use Android emulators and phones without Android Studio",
+    "longDescription": "DroidDock creates and runs Android emulators, and shows and controls physical phones, with live memory, CPU, logs and crash notifications.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "resources": { "../THIRD-PARTY.md": "THIRD-PARTY.md", "../vendor/scrcpy/LICENSE": "scrcpy-LICENSE" },
+    "linux": {
+      "deb": {
+        "section": "devel",
+        "depends": ["gstreamer1.0-plugins-good"],
+        "recommends": ["gstreamer1.0-libav"]
+      },
+      "rpm": { "recommends": ["gstreamer1-plugins-good", "gstreamer1-plugin-openh264"] }
+    },
+    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "12.0" },
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
+}
